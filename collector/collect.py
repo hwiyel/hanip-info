@@ -327,7 +327,7 @@ def structure_with_gemini(category: str, entry: dict[str, str]) -> dict[str, Any
 
     endpoint = (
         f"https://generativelanguage.googleapis.com/v1beta/models/"
-        f"{GEMINI_MODEL}:generateContent?key={GEMINI_API_KEY}"
+        f"{GEMINI_MODEL}:generateContent"
     )
     payload = {
         "contents": [{"parts": [{"text": prompt}]}],
@@ -338,7 +338,7 @@ def structure_with_gemini(category: str, entry: dict[str, str]) -> dict[str, Any
     }
 
     try:
-        resp = requests.post(endpoint, json=payload, timeout=REQUEST_TIMEOUT)
+        resp = requests.post(endpoint, json=payload, headers={"x-goog-api-key": GEMINI_API_KEY, "Content-Type": "application/json"}, timeout=REQUEST_TIMEOUT)
         resp.raise_for_status()
         data = resp.json()
         raw_text = (
@@ -442,6 +442,39 @@ def atomic_write_json(target: Path, payload: dict[str, Any]) -> None:
     os.replace(tmp_path, target)
 
 
+def load_previous_items():
+    try:
+        data = json.loads(OUTPUT_FILE.read_text(encoding="utf-8"))
+    except Exception:
+        return []
+    items = data.get("items") if isinstance(data, dict) else None
+    return items if isinstance(items, list) else []
+
+
+def merge_with_previous(new_items, previous_items):
+    merged = list(new_items)
+    counts = {}
+    seen_ids = set()
+    for item in merged:
+        category = item.get("category")
+        counts[category] = counts.get(category, 0) + 1
+        if item.get("id") is not None:
+            seen_ids.add(item.get("id"))
+    for item in previous_items:
+        if not isinstance(item, dict):
+            continue
+        category = item.get("category")
+        if counts.get(category, 0) >= MAX_ITEMS_PER_CATEGORY:
+            continue
+        if item.get("id") is not None and item.get("id") in seen_ids:
+            continue
+        merged.append(item)
+        counts[category] = counts.get(category, 0) + 1
+        if item.get("id") is not None:
+            seen_ids.add(item.get("id"))
+    return merged
+
+
 def run_once() -> int:
     now = datetime.now(TZ)
     logger.info("수집 시작 (%s, Gemini=%s)", now.isoformat(), "ON" if GEMINI_API_KEY else "OFF")
@@ -450,6 +483,13 @@ def run_once() -> int:
         if not items:
             logger.warning("수집 결과가 0건입니다. 기존 %s 파일을 보존합니다.", OUTPUT_FILE)
             return 1
+
+        previous_items = load_previous_items()
+        merged_items = merge_with_previous(items, previous_items)
+        supplemented = len(merged_items) - len(items)
+        if supplemented:
+            logger.info("부분 실패 보충: 이전 항목 %d건 병합 (새 수집 %d건 -> 총 %d건)", supplemented, len(items), len(merged_items))
+        items = merged_items
 
         payload = {
             "lastUpdated": datetime.now(TZ).isoformat(timespec="seconds"),

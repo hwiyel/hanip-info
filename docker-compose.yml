@@ -9,8 +9,7 @@ services:
       - "${WEB_PORT:-8080}:80"
     volumes:
       - ./web:/usr/share/nginx/html:ro
-      #- ./data:/usr/share/nginx/html/data:ro
-      - ./data:/srv/data:ro
+      - hanip-data:/srv/data:ro
       - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:
       - collector
@@ -31,4 +30,7 @@ services:
       - RUN_ON_START=${RUN_ON_START:-true}
       - MAX_ITEMS_PER_CATEGORY=${MAX_ITEMS_PER_CATEGORY:-3}
     volumes:
-      - ./data:/data
+      - hanip-data:/data
+
+volumes:
+  hanip-data:

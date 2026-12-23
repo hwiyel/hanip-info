@@ -1,0 +1,2165 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>한입 정보 — 자동화 글감 수집 대시보드</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-font-smoothing: antialiased;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .line-clamp-2 {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .modal-backdrop {
+      background-color: rgba(15, 23, 42, 0.48);
+      backdrop-filter: blur(2px);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- 상단 헤더 -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-teal-700 text-white flex items-center justify-center shadow-sm shrink-0">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Z" />
+            <path d="M12 6v6l4 2" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900">한입 정보</h1>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-teal-50 text-teal-700 border border-teal-200">자동화 글감 허브</span>
+          </div>
+          <p id="referenceDateLabel" class="text-xs text-slate-500">기준일 계산 중...</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <button id="btnOpenReadability" type="button" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 transition cursor-pointer">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+          <span>가독성 향상</span>
+        </button>
+        <button id="btnRefreshDate" type="button" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+          <span>오늘 기준 갱신</span>
+        </button>
+        <button id="btnOpenImport" type="button" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 transition cursor-pointer">
+          <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+          <span>JSON 가져오기</span>
+        </button>
+        <button id="btnOpenExport" type="button" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 transition cursor-pointer">
+          <i data-lucide="download" class="w-3.5 h-3.5"></i>
+          <span>JSON 내보내기</span>
+        </button>
+        <button id="btnOpenQueue" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-teal-700 hover:bg-teal-800 text-white shadow-sm transition cursor-pointer">
+          <i data-lucide="bookmark" class="w-3.5 h-3.5"></i>
+          <span>발행 큐</span>
+          <span id="queueCountBadge" class="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-white/20 text-[11px] font-bold">0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 space-y-5">
+    <!-- 상단 KPI 요약 바 -->
+    <section aria-label="요약 지표" class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <button type="button" data-kpi-reset="true" class="kpi-card text-left bg-white border border-slate-200 hover:border-teal-300 rounded-xl p-4 transition shadow-sm cursor-pointer">
+        <div class="flex items-center justify-between text-xs font-medium text-slate-500">
+          <span>전체 글감</span>
+          <i data-lucide="layers" class="w-4 h-4 text-slate-400"></i>
+        </div>
+        <div class="mt-2 flex items-baseline gap-1.5">
+          <span id="kpiTotal" class="text-2xl font-bold text-slate-900">0</span>
+          <span class="text-xs text-slate-400">건</span>
+        </div>
+        <p id="kpiTotalSub" class="mt-1 text-[11px] text-slate-500">5개 카테고리</p>
+      </button>
+
+      <button type="button" data-kpi-filter="urgency:마감임박" class="kpi-card text-left bg-white border border-slate-200 hover:border-rose-300 rounded-xl p-4 transition shadow-sm cursor-pointer">
+        <div class="flex items-center justify-between text-xs font-medium text-rose-600">
+          <span>마감임박</span>
+          <i data-lucide="alarm-clock" class="w-4 h-4 text-rose-500"></i>
+        </div>
+        <div class="mt-2 flex items-baseline gap-1.5">
+          <span id="kpiUrgent" class="text-2xl font-bold text-rose-700">0</span>
+          <span class="text-xs text-rose-400">건</span>
+        </div>
+        <p class="mt-1 text-[11px] text-slate-500">클릭하여 즉시 필터</p>
+      </button>
+
+      <button type="button" data-kpi-filter="verification:공식 확인" class="kpi-card text-left bg-white border border-slate-200 hover:border-emerald-300 rounded-xl p-4 transition shadow-sm cursor-pointer">
+        <div class="flex items-center justify-between text-xs font-medium text-emerald-700">
+          <span>공식 확인</span>
+          <i data-lucide="shield-check" class="w-4 h-4 text-emerald-600"></i>
+        </div>
+        <div class="mt-2 flex items-baseline gap-1.5">
+          <span id="kpiVerified" class="text-2xl font-bold text-emerald-700">0</span>
+          <span id="kpiVerifySub" class="text-xs text-slate-400">건</span>
+        </div>
+        <p class="mt-1 text-[11px] text-slate-500">정부·공공기관 원문 확인</p>
+      </button>
+
+      <button type="button" data-kpi-filter="status:대기" class="kpi-card text-left bg-white border border-slate-200 hover:border-teal-300 rounded-xl p-4 transition shadow-sm cursor-pointer">
+        <div class="flex items-center justify-between text-xs font-medium text-slate-600">
+          <span>발행 대기 · 완료</span>
+          <i data-lucide="check-square" class="w-4 h-4 text-teal-600"></i>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="kpiPending" class="text-2xl font-bold text-slate-900">0</span>
+          <span class="text-xs text-slate-400">대기</span>
+          <span class="text-slate-300">/</span>
+          <span id="kpiDone" class="text-lg font-semibold text-teal-700">0</span>
+          <span class="text-xs text-slate-400">완료</span>
+        </div>
+        <p id="kpiHoldSub" class="mt-1 text-[11px] text-slate-500">보류 0건</p>
+      </button>
+    </section>
+
+    <!-- 필터·검색 영역 -->
+    <section class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-3">
+      <!-- 카테고리 탭 -->
+      <div id="categoryTabs" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1" role="tablist" aria-label="카테고리 필터"></div>
+
+      <!-- 검색 및 드롭다운 -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5">
+        <div class="lg:col-span-4 relative">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <input id="searchInput" type="search" placeholder="제목, 요약, 키워드, 태그, 독자 검색..." class="w-full pl-9 pr-3 py-2 text-xs sm:text-sm rounded-lg border border-slate-200 bg-slate-50/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600/25 focus:border-teal-600 transition" />
+        </div>
+
+        <select id="filterUrgency" aria-label="시의성 필터" class="lg:col-span-2 px-3 py-2 text-xs sm:text-sm rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-teal-600/25 focus:border-teal-600">
+          <option value="전체">시의성: 전체</option>
+          <option value="마감임박">마감임박</option>
+          <option value="시즌형">시즌형</option>
+          <option value="상시형">상시형</option>
+        </select>
+
+        <select id="filterVerification" aria-label="검증 상태 필터" class="lg:col-span-2 px-3 py-2 text-xs sm:text-sm rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-teal-600/25 focus:border-teal-600">
+          <option value="전체">검증: 전체</option>
+          <option value="공식 확인">공식 확인</option>
+          <option value="교차 확인 필요">교차 확인 필요</option>
+        </select>
+
+        <select id="filterStatus" aria-label="발행 상태 필터" class="lg:col-span-2 px-3 py-2 text-xs sm:text-sm rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-teal-600/25 focus:border-teal-600">
+          <option value="전체">상태: 전체</option>
+          <option value="대기">대기</option>
+          <option value="작성완료">작성완료</option>
+          <option value="보류">보류</option>
+        </select>
+
+        <select id="sortOrder" aria-label="정렬 기준" class="lg:col-span-2 px-3 py-2 text-xs sm:text-sm rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-teal-600/25 focus:border-teal-600">
+          <option value="deadline">정렬: 마감임박순</option>
+          <option value="category">정렬: 카테고리순</option>
+          <option value="title">정렬: 제목순</option>
+        </select>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 pt-1">
+        <div id="resultCountLabel">표시 중: 0건</div>
+        <div class="flex items-center gap-3">
+          <span class="hidden sm:inline text-slate-400">자동화 파이프라인용 정형 데이터 (수동 메모 칸 제외)</span>
+          <button id="btnResetFilters" type="button" class="text-teal-700 hover:text-teal-800 font-medium cursor-pointer">필터 초기화</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 글감 카드 그리드 -->
+    <section aria-label="글감 목록">
+      <div id="cardsGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+      <div id="emptyState" class="hidden bg-white border border-dashed border-slate-300 rounded-xl py-16 px-6 text-center">
+        <i data-lucide="inbox" class="w-10 h-10 text-slate-300 mx-auto mb-3"></i>
+        <p class="text-sm font-semibold text-slate-700">조건에 맞는 글감이 없습니다.</p>
+        <p class="text-xs text-slate-500 mt-1">검색어나 필터를 완화하거나 JSON 가져오기로 새 글감을 추가해 보세요.</p>
+        <button id="btnEmptyReset" type="button" class="mt-4 px-3.5 py-2 rounded-lg text-xs font-medium bg-teal-700 text-white hover:bg-teal-800 transition cursor-pointer">전체 글감 보기</button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="border-t border-slate-200 bg-white mt-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-slate-500">
+      <p>한입 정보 자동화 대시보드 · 모든 데이터는 <code class="px-1 py-0.5 bg-slate-100 rounded text-slate-700">SEED_ITEMS</code> JSON 배열과 분리되어 있으며 상태/큐는 브라우저 저장소에 보관됩니다.</p>
+      <p class="text-slate-400">미확인 항목은 '확인 불가'로 표기 · 가상 URL·가상 수치 미사용</p>
+    </div>
+  </footer>
+
+  <!-- JSON 내보내기 모달 -->
+  <div id="modalExport" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="exportModalTitle">
+    <div class="bg-white w-full max-w-2xl rounded-2xl shadow-xl border border-slate-200 overflow-hidden flex flex-col max-h-[88vh]">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h2 id="exportModalTitle" class="text-base font-bold text-slate-900">JSON 내보내기</h2>
+          <p class="text-xs text-slate-500 mt-0.5">n8n, cron, Python 등 외부 자동화 파이프라인과 연동할 수 있는 정규 JSON 포맷입니다.</p>
+        </div>
+        <button type="button" data-close-modal="modalExport" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer" aria-label="닫기">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4 overflow-y-auto">
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-200 text-xs font-medium cursor-pointer hover:bg-slate-50">
+            <input type="radio" name="exportScope" value="all" checked class="accent-teal-700" />
+            <span>전체 글감 (<span id="exportAllCount">0</span>건)</span>
+          </label>
+          <label class="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-200 text-xs font-medium cursor-pointer hover:bg-slate-50">
+            <input type="radio" name="exportScope" value="filtered" class="accent-teal-700" />
+            <span>현재 필터 결과 (<span id="exportFilteredCount">0</span>건)</span>
+          </label>
+        </div>
+        <textarea id="exportPreview" readonly rows="12" class="w-full font-mono text-[11px] leading-relaxed p-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 focus:outline-none"></textarea>
+      </div>
+      <div class="px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-end gap-2">
+        <button id="btnCopyExportJson" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer">
+          <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+          <span>클립보드 복사</span>
+        </button>
+        <button id="btnDownloadExportJson" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-teal-700 text-white hover:bg-teal-800 cursor-pointer">
+          <i data-lucide="download" class="w-3.5 h-3.5"></i>
+          <span>.json 파일 다운로드</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- JSON 가져오기 모달 -->
+  <div id="modalImport" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="importModalTitle">
+    <div class="bg-white w-full max-w-2xl rounded-2xl shadow-xl border border-slate-200 overflow-hidden flex flex-col max-h-[88vh]">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h2 id="importModalTitle" class="text-base font-bold text-slate-900">JSON 가져오기</h2>
+          <p class="text-xs text-slate-500 mt-0.5">자동화 스크립트가 생성한 JSON 배열 파일을 업로드하거나 직접 붙여넣어 반영합니다.</p>
+        </div>
+        <button type="button" data-close-modal="modalImport" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer" aria-label="닫기">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4 overflow-y-auto">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <label class="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium cursor-pointer transition">
+            <i data-lucide="file-json" class="w-4 h-4"></i>
+            <span>.json 파일 선택</span>
+            <input id="importFileInput" type="file" accept=".json,application/json" class="sr-only" />
+          </label>
+          <div class="flex items-center gap-2 text-xs">
+            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+              <input type="radio" name="importMode" value="merge" checked class="accent-teal-700" />
+              <span>기존 목록에 병합(ID 기준 갱신)</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+              <input type="radio" name="importMode" value="replace" class="accent-teal-700" />
+              <span>전체 덮어쓰기</span>
+            </label>
+          </div>
+        </div>
+
+        <textarea id="importTextarea" rows="10" placeholder='[{"id":"custom-01","title":"새 글감 제목","category":"세금·연말정산","audience":"직장인","urgency":"마감임박","deadline":"2027-01-15","summary":"핵심 요약 2줄","keyFacts":["조건 1"],"sources":[{"name":"국세청","url":"https://www.nts.go.kr"}],"verification":"공식 확인","mainKeyword":"메인키워드","relatedKeywords":["연관1"],"tags":["태그1"],"publishStatus":"대기"}]' class="w-full font-mono text-[11px] leading-relaxed p-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600/25 focus:border-teal-600"></textarea>
+
+        <p id="importError" class="hidden text-xs text-rose-600 font-medium bg-rose-50 border border-rose-200 rounded-lg px-3 py-2"></p>
+
+        <div class="flex items-center justify-between text-[11px] text-slate-500 pt-1">
+          <span>필수 키: id, title, category (누락 필드는 안전한 기본값으로 자동 보정)</span>
+          <button id="btnRestoreSeed" type="button" class="text-slate-600 hover:text-rose-600 underline underline-offset-2 cursor-pointer">기본 시드(15건)로 복원</button>
+        </div>
+      </div>
+      <div class="px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex items-center justify-end gap-2">
+        <button type="button" data-close-modal="modalImport" class="px-3.5 py-2 rounded-lg text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer">취소</button>
+        <button id="btnApplyImport" type="button" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-teal-700 text-white hover:bg-teal-800 cursor-pointer">
+          <i data-lucide="check" class="w-3.5 h-3.5"></i>
+          <span>대시보드에 반영</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 오늘 날짜 기준 갱신 모달 -->
+  <div id="modalRefresh" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="refreshModalTitle">
+    <div class="bg-white w-full max-w-xl rounded-2xl shadow-xl border border-slate-200 overflow-hidden flex flex-col">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h2 id="refreshModalTitle" class="text-base font-bold text-slate-900">오늘 날짜 기준 갱신 완료</h2>
+          <p id="refreshModalSubtitle" class="text-xs text-slate-500 mt-0.5"></p>
+        </div>
+        <button type="button" data-close-modal="modalRefresh" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer" aria-label="닫기">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4 text-xs text-slate-600 leading-relaxed">
+        <div class="rounded-xl bg-teal-50 border border-teal-200 p-3.5 text-teal-900">
+          <p class="font-semibold">D-day 및 시의성 정렬을 현재 시스템 날짜로 다시 계산했습니다.</p>
+          <p class="mt-1 text-teal-800">브라우저 보안 정책(CORS) 때문에 이 단일 HTML 파일에서 외부 정부·뉴스 사이트를 직접 크롤링할 수는 없습니다. 대신 아래 프롬프트를 복사해 AI/자동화 도구에서 최신 JSON을 생성한 뒤 <strong>JSON 가져오기</strong>로 즉시 갈아끼우세요.</p>
+        </div>
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="font-semibold text-slate-800">오늘 기준 재수집 요청 프롬프트</span>
+            <button id="btnCopyRefreshPrompt" type="button" class="inline-flex items-center gap-1 text-teal-700 hover:text-teal-800 font-semibold cursor-pointer">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+              <span>프롬프트 복사</span>
+            </button>
+          </div>
+          <textarea id="refreshPromptText" readonly rows="7" class="w-full text-[11px] leading-relaxed p-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 focus:outline-none"></textarea>
+        </div>
+      </div>
+      <div class="px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex items-center justify-end gap-2">
+        <button id="btnJumpToImport" type="button" class="px-3.5 py-2 rounded-lg text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer">JSON 가져오기로 이동</button>
+        <button type="button" data-close-modal="modalRefresh" class="px-4 py-2 rounded-lg text-xs font-semibold bg-teal-700 text-white hover:bg-teal-800 cursor-pointer">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 발행 큐 사이드 패널 -->
+  <div id="drawerQueue" class="hidden fixed inset-0 z-50 modal-backdrop flex justify-end" role="dialog" aria-modal="true" aria-labelledby="queueDrawerTitle">
+    <div class="bg-white w-full max-w-md h-full shadow-2xl border-l border-slate-200 flex flex-col">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h2 id="queueDrawerTitle" class="text-base font-bold text-slate-900">발행 큐 <span id="queueDrawerCount" class="text-teal-700">(0)</span></h2>
+          <p class="text-xs text-slate-500 mt-0.5">담아둔 글감을 한 번에 복사해 자동화 발행에 활용하세요.</p>
+        </div>
+        <button type="button" data-close-modal="drawerQueue" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer" aria-label="닫기">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div id="queueList" class="flex-1 overflow-y-auto p-4 space-y-2.5"></div>
+
+      <div class="p-4 border-t border-slate-200 bg-slate-50 space-y-2.5">
+        <div class="grid grid-cols-3 gap-1.5">
+          <button id="btnCopyQueueJson" type="button" class="inline-flex items-center justify-center gap-1 px-2 py-2 rounded-lg text-xs font-semibold bg-teal-700 text-white hover:bg-teal-800 cursor-pointer">
+            <i data-lucide="braces" class="w-3.5 h-3.5"></i>
+            <span>JSON 복사</span>
+          </button>
+          <button id="btnCopyQueueMd" type="button" class="inline-flex items-center justify-center gap-1 px-2 py-2 rounded-lg text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer">
+            <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+            <span>마크다운</span>
+          </button>
+          <button id="btnCopyQueueText" type="button" class="inline-flex items-center justify-center gap-1 px-2 py-2 rounded-lg text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer">
+            <i data-lucide="align-left" class="w-3.5 h-3.5"></i>
+            <span>순수 텍스트</span>
+          </button>
+        </div>
+        <button id="btnClearQueue" type="button" class="w-full py-1.5 text-xs text-slate-500 hover:text-rose-600 font-medium cursor-pointer">발행 큐 전체 비우기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 가독성 향상 모달 -->
+  <div id="modalReadability" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-3 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="readabilityModalTitle">
+    <div class="bg-white w-full max-w-6xl rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3 bg-white shrink-0">
+        <div>
+          <div class="flex items-center gap-2">
+            <h2 id="readabilityModalTitle" class="text-base font-bold text-slate-900">가독성 향상</h2>
+            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-teal-50 text-teal-700 border border-teal-200">순수 JS 자동 윤문</span>
+          </div>
+          <p class="text-xs text-slate-500 mt-0.5">AI 상투어 순화 · 합쇼체→해요체 통일 · 모바일 2문장 호흡 분리 · 100점 가독성 진단</p>
+        </div>
+        <button type="button" data-close-modal="modalReadability" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer" aria-label="닫기">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-4 sm:p-5 bg-slate-50/70">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <!-- 입력 영역 -->
+          <div class="lg:col-span-5 flex flex-col gap-3">
+            <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex flex-col gap-3 h-full">
+              <div class="flex items-center justify-between gap-2">
+                <label for="readabilityInput" class="text-xs font-bold text-slate-800">원고 붙여넣기</label>
+                <div class="flex items-center gap-1.5">
+                  <button id="btnReadabilitySample" type="button" class="px-2.5 py-1 rounded-md text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">예시 원고 채우기</button>
+                  <button id="btnReadabilityClear" type="button" class="px-2.5 py-1 rounded-md text-[11px] font-medium bg-white hover:bg-rose-50 text-slate-500 hover:text-rose-600 border border-slate-200 transition cursor-pointer">초기화</button>
+                </div>
+              </div>
+              <textarea id="readabilityInput" rows="15" placeholder="블로그 원고를 붙여넣고 '가독성 다듬기 실행'을 눌러보세요.&#10;따옴표 안 인용문과 URL은 훼손하지 않습니다." class="flex-1 w-full min-h-[280px] p-3 rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white text-xs sm:text-[13px] leading-relaxed text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-600/25 focus:border-teal-600 resize-y"></textarea>
+              <button id="btnReadabilityRun" type="button" class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-teal-700 hover:bg-teal-800 text-white shadow-sm transition cursor-pointer">
+                <i data-lucide="wand-2" class="w-4 h-4"></i>
+                <span>가독성 다듬기 실행</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 결과 영역 -->
+          <div class="lg:col-span-7 flex flex-col gap-3">
+            <!-- 실행 전 안내 -->
+            <div id="readabilityEmpty" class="bg-white border border-dashed border-slate-300 rounded-xl p-10 text-center h-full flex flex-col items-center justify-center">
+              <i data-lucide="sparkles" class="w-9 h-9 text-teal-300 mb-3"></i>
+              <p class="text-sm font-semibold text-slate-700">원고를 입력하고 실행해 보세요</p>
+              <p class="text-xs text-slate-500 mt-1">수정본 전문, AI 표현·말투 변환 요약, 100점 가독성 점수가 표시됩니다.</p>
+            </div>
+
+            <!-- 실행 후 결과 3종 -->
+            <div id="readabilityResults" class="hidden flex flex-col gap-3">
+              <!-- 3. 100점 기준 가독성 점수 & 4항목 체크리스트 -->
+              <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-3">
+                <div class="flex items-center justify-between gap-3">
+                  <div>
+                    <p class="text-xs font-bold text-slate-800">가독성 점수</p>
+                    <p id="readabilityScoreComment" class="text-[11px] text-slate-500 mt-0.5">점검 결과</p>
+                  </div>
+                  <div class="flex items-baseline gap-1">
+                    <span id="readabilityScoreNum" class="text-2xl font-bold text-teal-700">0</span>
+                    <span class="text-xs text-slate-400">/ 100점</span>
+                  </div>
+                </div>
+                <div class="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden">
+                  <div id="readabilityScoreBar" class="h-full rounded-full bg-teal-600 transition-all duration-300" style="width: 0%"></div>
+                </div>
+                <div id="readabilityChecklist" class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1"></div>
+              </div>
+
+              <!-- 1. 수정본 전문 -->
+              <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <h3 class="text-xs font-bold text-slate-800">수정본 전문</h3>
+                  <div class="flex items-center gap-1.5">
+                    <button id="btnToggleMobilePreview" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition cursor-pointer">
+                      <i data-lucide="smartphone" class="w-3 h-3"></i>
+                      <span>모바일 폭 미리보기</span>
+                    </button>
+                    <button id="btnCopyReadabilityOutput" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-teal-700 hover:bg-teal-800 text-white transition cursor-pointer">
+                      <i data-lucide="copy" class="w-3 h-3"></i>
+                      <span>원클릭 복사</span>
+                    </button>
+                  </div>
+                </div>
+                <div id="readabilityEndingNotice" class="hidden text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2"></div>
+                <textarea id="readabilityOutputText" readonly rows="10" class="w-full p-3 rounded-xl border border-slate-200 bg-slate-50 text-xs sm:text-[13px] leading-relaxed text-slate-800 focus:outline-none"></textarea>
+                <div id="readabilityMobilePreview" class="hidden mx-auto w-full max-w-[360px] rounded-[24px] border-4 border-slate-800 bg-white p-4 shadow-lg">
+                  <div class="w-16 h-1.5 bg-slate-200 rounded-full mx-auto mb-3"></div>
+                  <div id="readabilityMobilePreviewBody" class="text-[14px] leading-[1.7] text-slate-800 space-y-3 whitespace-pre-wrap break-words"></div>
+                </div>
+              </div>
+
+              <!-- 2. 검출·수정 요약 -->
+              <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <h3 class="text-xs font-bold text-slate-800">검출·수정 요약</h3>
+                  <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
+                    <span id="badgeAiCount" class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">AI 표현 0건</span>
+                    <span id="badgeToneCount" class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">말투 변환 0건</span>
+                    <span id="badgeSplitCount" class="px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200">문단 재분리 0곳</span>
+                  </div>
+                </div>
+                <div id="readabilityDiffList" class="max-h-44 overflow-y-auto space-y-1.5 pr-1"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 토스트 알림 -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] pointer-events-none opacity-0 translate-y-2 transition-all duration-200">
+    <div id="toastInner" class="px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-medium shadow-lg flex items-center gap-2">
+      <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+      <span id="toastText">복사되었습니다.</span>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * [자동화 교체 구간] SEED_ITEMS
+     * 외부 자동화 스크립트(n8n, cron, Python 등)에서 아래 JSON 배열만 교체하거나
+     * 상단 'JSON 가져오기' 버튼을 통해 새 배열을 업로드하면 즉시 반영됩니다.
+     * 검증 기준일: 2026-12-23 (확인된 공식 출처 URL·수치만 수록)
+     * =========================================================================
+     */
+    const SEED_ITEMS = [
+      // 1. 세금·연말정산 (3건)
+      {
+        id: 'tax-01',
+        title: '2026년 귀속 연말정산 간소화 1월 15일 개통, 일괄제공 동의 체크리스트',
+        category: '세금·연말정산',
+        audience: '직장인',
+        urgency: '시즌형',
+        deadline: '2027-01-15',
+        summary: '국세청이 2026년 귀속 연말정산 간소화 서비스를 2027년 1월 15일(금) 개통할 예정입니다. 일괄제공 서비스 이용 회사 근로자는 2027년 1월 19일까지 동의하면 회사로 자료가 바로 전달됩니다.',
+        keyFacts: [
+          '간소화 개통 예정: 2027-01-15(금)',
+          '일괄제공 근로자 동의: 2026-12-01 ~ 2027-01-19',
+          '회사 자료 제공 예정: 2027-01-20',
+          '계속근무 기동의자는 재동의 불필요'
+        ],
+        sources: [
+          { name: '국세청 보도자료 (2026.12.16)', url: 'https://www.nts.go.kr/nts/na/ntt/selectNttInfo.do?mi=2201&bbsId=1028&nttSn=1356780' },
+          { name: '국세청 일괄제공 안내 (2026.12.02)', url: 'https://www.nts.go.kr/nts/na/ntt/selectNttInfo.do?nttSn=1356610' }
+        ],
+        verification: '공식 확인',
+        mainKeyword: '2026년 귀속 연말정산 간소화',
+        relatedKeywords: ['연말정산 간소화 개통일', '간소화자료 일괄제공 동의', '홈택스 연말정산 일정'],
+        tags: ['연말정산간소화', '홈택스', '일괄제공서비스', '직장인세금', '2027연말정산'],
+        publishStatus: '대기'
+      },
+      {
+        id: 'tax-02',
+        title: '연말정산 전 12월 31일 마감! 자녀 수 카드 한도 상향·고향사랑기부제 점검',
+        category: '세금·연말정산',
+        audience: '직장인·맞벌이',
+        urgency: '마감임박',
+        deadline: '2026-12-31',
+        summary: '2026년 귀속분부터 신용카드 등 소득공제 한도가 자녀 수에 따라 최대 400만 원까지 상향되고, 고향사랑기부제는 10만 원까지 전액 세액공제됩니다. 지출·납입은 12월 31일까지 완료해야 반영됩니다.',
+        keyFacts: [
+          '지출·납입 마감: 2026-12-31(목)',
+          '신용카드 공제 한도: 자녀 수에 따라 최대 400만 원',
+          '고향사랑기부제: 10만 원 이하 100% 세액공제 + 30% 답례품',
+          '대학생 교육비: 자녀 소득요건 폐지(1인당 900만 원 한도 15%)'
+        ],
+        sources: [
+          { name: '국세청 연말정산 안내자료', url: 'https://www.nts.go.kr/comm/nttFileDownload.do?fileKey=ce0344d3cb634f0eddb7a05cff652894' },
+          { name: '대한민국 정책브리핑 (고향사랑기부제)', url: 'https://www.korea.kr/news/policyNewsView.do?newsId=148969910' }
+        ],
+        verification: '공식 확인',
+        mainKeyword: '연말정산 12월 31일 마감',
+        relatedKeywords: ['신용카드 소득공제 한도', '고향사랑기부제 세액공제', '대학생 교육비 공제'],
+        tags: ['연말정산마감', '신용카드공제', '고향사랑기부제', '자녀세액공제', '절세팁'],
+        publishStatus: '대기'
+      },
+      {
+        id: 'tax-03',
+        title: '2026 세제개편안 핵심: 생산적금융 ISA 신설과 월세 세액공제 확대 일정',
+        category: '세금·연말정산',
+        audience: '청년·무주택자',
+        urgency: '시즌형',
+        deadline: '2027-01-01',
+        summary: '2026년 세제개편안에 따라 청년형·일반형 생산적금융 ISA 신설과 지방 우대 고향사랑기부제 확대가 추진됩니다. 최종 공포본·시행령의 세부 시행일은 연초 공식 고시를 교차 확인해야 합니다.',
+        keyFacts: [
+          '생산적금융 ISA: 일반(이자·배당 비과세), 청년(납입금 10% 소득공제)',
+          '월세 세액공제: 무주택 세대주·배우자 합산 연 1,000만 원 한도(2026 귀속 안내)',
+          '비수도권 우대지역 기부(10~20만 원): 44%→55% 추진',
+          '최종 시행령 공포일: 확인 불가 (연초 고시 확인)'
+        ],
+        sources: [
+          { name: '재정경제부 2026년 세제개편안', url: 'https://www.mofe.go.kr/2026/taxlaw.do' },
+          { name: '대한민국 정책브리핑 (2026 세제개편안)', url: 'https://www.korea.kr/news/policyNewsView.do?newsId=148969672' }
+        ],
+        verification: '교차 확인 필요',
+        mainKeyword: '생산적금융 ISA 2027',
+        relatedKeywords: ['2026 세제개편안', '청년형 생산적금융 ISA', '월세 세액공제 한도'],
+        tags: ['세제개편안', '생산적금융ISA', '월세세액공제', '청년절세', '2027세금'],
+        publishStatus: '대기'
+      },
+
+      // 2. 금융·절약 (3건)
+      {
+        id: 'fin-01',
+        title: '청년미래적금 2027년 1분기 3차 모집 예고, 기여금 상향과 소급 적용',
+        category: '금융·절약',
+        audience: '청년(만 19~34세)',
+        urgency: '시즌형',
+        deadline: '2027-03-31',
+        summary: '2027년 예산안 국회 통과에 따라 가입대상 확대 및 우대형 기여금 상향을 담은 청년미래적금 3차 모집이 2027년 1분기 중 진행될 예정입니다. 기존 가입자도 기여금 상향분을 1분기 중 지급받습니다.',
+        keyFacts: [
+          '3차 모집 예정: 2027년 1분기 중',
+          '기존 가입자 기여금 상향분 지급: 2027년 1분기 예정',
+          '우대형 기여금 매칭비율: 12% → 15% (지방 중소기업 25%)',
+          '3년 만기, 월 최대 50만 원(연 600만 원)'
+        ],
+        sources: [
+          { name: '금융위원회 보도자료 (2026.12.03)', url: 'https://www.fsc.go.kr/no010101/88309' },
+          { name: '금융위원회 청년미래적금 정책 안내', url: 'https://www.fsc.go.kr/po010104/87726' }
+        ],
+        verification: '공식 확인',
+        mainKeyword: '청년미래적금 3차 모집',
+        relatedKeywords: ['청년미래적금 2027 개편', '청년도약계좌 갈아타기', '청년미래적금 기여금'],
+        tags: ['청년미래적금', '정부기여금', '청년자산형성', '금융위원회', '재테크'],
+        publishStatus: '대기'
+      },
+      {
+        id: 'fin-02',
+        title: '5세대 실손보험 계약전환 50% 할인! 1·2세대 가입자 갈아타기 계산법',
+        category: '금융·절약',
+        audience: '실손보험 가입자',
+        urgency: '시즌형',
+        deadline: '2027-05-22',
+        summary: '본인 희망에 따라 5세대 실손보험으로 전환 가입하면 별도 심사 없이 전환 후 3년간 보험료의 50%를 할인받습니다. 할인 대상기간은 2026년 11월 23일부터 2027년 5월 22일까지입니다.',
+        keyFacts: [
+          '전환 할인 대상기간: 2026-11-23 ~ 2027-05-22',
+          '할인 혜택: 전환 후 3년간 5세대 보험료 50% 할인',
+          '심사 여부: 별도 심사 없이 전환 진행',
+          '유의: 도수·비급여 주사제 등 보장 축소 범위 비교 필수'
+        ],
+        sources: [
+          { name: '대한민국 정책브리핑 (2026.11.23)', url: 'https://www.korea.kr/multi/visualNewsView.do?newsId=148976288' },
+          { name: '금융위원회 실손보험 개혁방안', url: 'https://www.korea.kr/news/policyNewsView.do?newsId=148941194' }
+        ],
+        verification: '공식 확인',
+        mainKeyword: '5세대 실손보험 전환 할인',
+        relatedKeywords: ['실손보험 계약전환 50%', '1세대 2세대 실손 갈아타기', '실손보험료 줄이기'],
+        tags: ['5세대실손보험', '실손보험전환', '보험료절약', '고정비절감'],
+        publishStatus: '대기'
+      },
+      {
+        id: 'fin-03',
+        title: '숨은 카드포인트 1원까지 계좌입금! 연말 전 여신금융협회 통합조회',
+        category: '금융·절약',
+        audience: '전체',
+        urgency: '상시형',
+        deadline: '상시(매일 00:30~23:30)',
+        summary: '8개 전업카드사 대표 포인트를 1P=1원 비율로 본인 명의 계좌에 일괄 입금할 수 있는 공식 서비스입니다. “포인트 소멸 임박” 문자 내 링크는 사기일 수 있으므로 공식 채널에서만 조회하세요.',
+        keyFacts: [
+          '현금화 비율: 1포인트 = 1원 (1P부터 신청 가능)',
+          '이용시간: 여신협회 00:30~23:30 / 어카운트인포 01:00~23:00',
+          '대상: 8개 전업카드사 대표 포인트(카드사별 1일 1회)',
+          '유의: 신청 완료 후 취소·정정 불가'
+        ],
+        sources: [
+          { name: '금융위원회 카드포인트 통합조회 안내', url: 'https://fsc.go.kr/edu/news/76657' },
+          { name: '금융위원회 이용방법 상세문서', url: 'https://www.fsc.go.kr/comm/getFile?srvcId=BBSTY1&upperNo=75079&fileTy=ATTACH&fileNo=8' }
+        ],
+        verification: '공식 확인',
+        mainKeyword: '카드포인트 통합조회 계좌입금',
+        relatedKeywords: ['여신금융협회 카드포인트', '어카운트인포 포인트 현금화', '소멸예정 포인트 조회'],
+        tags: ['카드포인트현금화', '여신금융협회', '어카운트인포', '생활금융'],
+        publishStatus: '대기'
+      },
+
+      // 3. 지원금·정책 (3건)
+      {
+        id: 'pol-01',
+        title: '2027년 최저임금 시급 10,700원 확정! 월 환산액과 주휴수당 기준',
+        category: '지원금·정책',
+        audience: '근로자·자영업자',
+        urgency: '시즌형',
+        deadline: '2027-01-01',
+        summary: '2027년 1월 1일부터 적용되는 최저임금이 시간급 10,700원으로 확정됐습니다. 전년 대비 380원(3.7%) 오른 수준이며 월 환산액은 2,236,300원입니다.',
+        keyFacts: [
+          '2027년 최저시급: 10,700원 (전년 대비 +380원, +3.7%)',
+          '월 환산액: 2,236,300원 (주 40시간·월 209시간 기준)',
+          '적용일: 2027-01-01'
+        ],
+        sources: [
+          { name: '고용노동부 보도자료 (2026.08.05)', url: 'https://www.moel.go.kr/news/enews/report/enewsView.do?news_seq=19744&ref=blog.hwiyel.com' },
+          { name: '고용노동부 최저임금안 (2026.07.14)', url: 'https://www.moel.go.kr/news/enews/report/enewsView.do?news_seq=19659' }
+        ],
+        verification: '공식 확인',
+        mainKeyword: '2027년 최저임금',
+        relatedKeywords: ['2027 최저시급 월급', '2027년 주휴수당', '고용노동부 최저임금'],
+        tags: ['2027최저임금', '최저시급', '근로기준', '자영업자필수'],
+        publishStatus: '대기'
+      },
+      {
+        id: 'pol-02',
+        title: '2027년 기준 중위소득 역대 최대 6.7% 인상, 생계·주거급여 얼마 오르나',
+        category: '지원금·정책',
+        audience: '1인가구·취약계층',
+        urgency: '시즌형',
+        deadline: '2027-01-01',
+        summary: '맞춤형 급여 개편 이후 역대 최대폭인 6.7% 인상으로 2027년 1인 가구 기준 중위소득이 273만 6,042원이 됩니다. 생계·의료·주거·교육급여 선정 기준과 지원액이 함께 확대됩니다.',
+        keyFacts: [
+          '1인 가구 기준 중위소득: 2,564,238원 → 2,736,042원',
+          '4인 가구 기준 중위소득: 6,494,738원 → 6,929,885원',
+          '생계급여(32%): 1인 875,533원 / 4인 2,217,563원',
+          '주거급여(48%): 기준임대료 전년 대비 1.2만~5.0만 원 인상'
+        ],
+        sources: [
+          { name: '대한민국 정책브리핑 (2026.07.29)', url: 'https://www.korea.kr/multi/visualNewsView.do?newsId=148968971' }
+        ],
+        verification: '공식 확인',
+        mainKeyword: '2027년 기준 중위소득',
+        relatedKeywords: ['2027 생계급여 금액', '2027 주거급여 기준', '1인가구 중위소득 2027'],
+        tags: ['기준중위소득', '기초생활보장', '생계급여', '주거급여', '복지정책'],
+        publishStatus: '대기'
+      },
+      {
+        id: 'pol-03',
+        title: '2026년 에너지바우처 신청 마감 12월 31일! 동절기 난방비 놓치지 마세요',
+        category: '지원금·정책',
+        audience: '취약계층·고령자',
+        urgency: '마감임박',
+        deadline: '2026-12-31',
+        summary: '2026년도 에너지바우처 신청(행복이음 시스템 입력)이 12월 31일 마감됩니다. 발급된 바우처는 동절기 기준 2027년 5월 31일까지 요금차감 또는 실물카드로 사용할 수 있습니다.',
+        keyFacts: [
+          '신청기간: 2026-06-15 ~ 2026-12-31',
+          '동절기 요금차감 사용기간: 2026-10-01 ~ 2027-05-31',
+          '동절기 국민행복카드 사용기간: 2026-10-03 ~ 2027-05-31',
+          '유의: 12월 말 중 2~3일 신청 일시 중단 기간 발생 가능'
+        ],
+        sources: [
+          { name: '한국에너지공단 에너지바우처 안내', url: 'https://www.energyv.or.kr/info/support_info.do' },
+          { name: '에너지바우처 공식 누리집', url: 'https://www.energyv.or.kr/' }
+        ],
+        verification: '공식 확인',
+        mainKeyword: '2026 에너지바우처 신청 마감',
+        relatedKeywords: ['동절기 에너지바우처 사용기간', '국민행복카드 난방비 지원', '에너지바우처 신청방법'],
+        tags: ['에너지바우처', '난방비지원', '동절기복지', '마감임박지원금'],
+        publishStatus: '대기'
+      },
+
+      // 4. IT·앱·AI (3건)
+      {
+        id: 'it-01',
+        title: '통신3사 최적요금제 정기 고지 시작! 내 데이터량에 맞는 요금제 찾기',
+        category: 'IT·앱·AI',
+        audience: '스마트폰 이용자',
+        urgency: '시즌형',
+        deadline: '2027-05-31',
+        summary: '2026년 12월부터 통신3사가 후불요금제 가입자의 직전 6개월 이용량을 분석해 더 저렴한 최적요금제를 정기 안내합니다. 기존 가입자는 가입월에 따라 2027년 5월까지 순차 고지됩니다.',
+        keyFacts: [
+          '시행령 시행일: 2026-12-03',
+          '고지 주기: 가입 6개월 후 최초 + 이후 연 1회',
+          '기존 이용자 순차 고지: 2026-12 ~ 2027-05',
+          '비교 포털: 스마트초이스에서 요금제·OTT·AI 결합 비교 지원'
+        ],
+        sources: [
+          { name: '대한민국 정책브리핑 보도자료 (2026.12.01)', url: 'https://www.korea.kr/briefing/pressReleaseView.do?newsId=156791744' },
+          { name: '통신요금정보포털 스마트초이스', url: 'https://www.smartchoice.or.kr/smc/index.do?type=pc' }
+        ],
+        verification: '공식 확인',
+        mainKeyword: '통신3사 최적요금제 고지',
+        relatedKeywords: ['스마트초이스 요금제 비교', '통신비 절약 방법', 'OTT AI 결합요금제'],
+        tags: ['최적요금제', '스마트초이스', '통신비절약', '과기정통부'],
+        publishStatus: '대기'
+      },
+      {
+        id: 'it-02',
+        title: '대포폰 예방 강화: 휴대전화 가입제한서비스 기본 제공과 복합인증',
+        category: 'IT·앱·AI',
+        audience: '전체',
+        urgency: '시즌형',
+        deadline: '2027-03-03',
+        summary: '2026년 11월 20일부터 휴대전화 가입제한서비스가 계약 시 기본 제공되며, 안면인증 등 다중인증(복합인증)이 도입됩니다. 복합인증은 시행령 시행 후 3개월의 적응기간을 거칩니다.',
+        keyFacts: [
+          '가입제한서비스 기본 제공: 2026-11-20 시행',
+          '복합인증 적응기간: 2026-12-03 시행령 시행 후 3개월',
+          '인증 기준: 정부 주도 1개 수단 / 민간 인증 2개 조합',
+          '기존 가입제한서비스 혜택: 신청자 615만 명 → 기본 제공 전환'
+        ],
+        sources: [
+          { name: '대한민국 정책브리핑 보도자료 (2026.12.01)', url: 'https://www.korea.kr/briefing/pressReleaseView.do?newsId=156791744' },
+          { name: '디지털포용뉴스 (2026.12.02)', url: 'https://www.dginclusion.com/news/1435' }
+        ],
+        verification: '교차 확인 필요',
+        mainKeyword: '휴대전화 가입제한서비스 기본 제공',
+        relatedKeywords: ['대포폰 예방 복합인증', '명의도용방지서비스', '안면인증 개통'],
+        tags: ['보안설정', '대포폰예방', '명의도용방지', '복합인증'],
+        publishStatus: '대기'
+      },
+      {
+        id: 'it-03',
+        title: '인공지능기본법 시행 1년 점검, 생성형 AI 결과물 워터마크 표시 의무',
+        category: 'IT·앱·AI',
+        audience: 'IT·콘텐츠 제작자',
+        urgency: '상시형',
+        deadline: '상시(2026-01-22 시행)',
+        summary: '2026년 1월 22일 시행된 인공지능기본법에 따라 생성형 AI·고영향 AI 사업자는 AI 활용 사실을 사전 고지하고 결과물에 표시해야 합니다. 최소 1년 이상 과태료 계도기간이 운영되고 있습니다.',
+        keyFacts: [
+          '법 시행일: 2026-01-22',
+          '투명성 의무: 생성형 AI·딥페이크 결과물 인식 가능 표시',
+          '규제 유예: 최소 1년 이상 사실조사·과태료 계도기간',
+          '계도기간 연장 여부: 확인 불가 (향후 고시 확인 필요)'
+        ],
+        sources: [
+          { name: '대한민국 정책브리핑 (인공지능기본법)', url: 'https://www.korea.kr/news/policyNewsView.do?newsId=148958380' },
+          { name: '과기정통부 투명성 가이드라인', url: 'https://www.korea.kr/briefing/pressReleaseView.do?newsId=156740669' }
+        ],
+        verification: '공식 확인',
+        mainKeyword: '인공지능기본법 워터마크',
+        relatedKeywords: ['생성형 AI 표시 의무', '인공지능 투명성 가이드라인', 'AI 기본법 계도기간'],
+        tags: ['인공지능기본법', 'AI워터마크', '생성형AI', '디지털트렌드'],
+        publishStatus: '대기'
+      },
+
+      // 5. 생활꿀팁·소비 (3건)
+      {
+        id: 'life-01',
+        title: '겨울 난방비 아끼고 현금 환급! 2026~2027 K-가스캐시백 신청법',
+        category: '생활꿀팁·소비',
+        audience: '자취생·가정주부',
+        urgency: '시즌형',
+        deadline: '2027-03-31',
+        summary: '주택용 도시가스 사용자가 직전 동절기 대비 사용량을 3% 이상 절감하면 현금으로 환급받는 제도입니다. 2026년 동절기 실적 반영을 위한 신청 기한은 2027년 3월 31일까지입니다.',
+        keyFacts: [
+          '시행기간: 2026-12 ~ 2027-03',
+          '신청 기한: ~ 2027-03-31',
+          '기존 회원: 자동 신청 (고객식별번호 등 변경 시 수정 필요)',
+          '중앙난방: 관리사무소 등 단체회원 가입 필요'
+        ],
+        sources: [
+          { name: 'K-가스캐시백 공식 공지 (2026.12.01)', url: 'https://k-gascashback.or.kr/ko/bbs/notice/?id=7418&mode=view' },
+          { name: 'K-가스캐시백 메인', url: 'https://k-gascashback.or.kr/' }
+        ],
+        verification: '공식 확인',
+        mainKeyword: '도시가스 절약 캐시백 2026',
+        relatedKeywords: ['K-가스캐시백 신청기간', '겨울 난방비 환급', '도시가스 캐시백 기존회원'],
+        tags: ['K가스캐시백', '난방비절약', '도시가스캐시백', '겨울꿀팁'],
+        publishStatus: '대기'
+      },
+      {
+        id: 'life-02',
+        title: '연말마다 몰리던 운전면허 갱신, 이제 ‘생일 전후 6개월’로 바뀌었다!',
+        category: '생활꿀팁·소비',
+        audience: '운전자',
+        urgency: '상시형',
+        deadline: '상시(생일 전후 6개월)',
+        summary: '2026년 1월 1일부터 시행된 개정 도로교통법에 따라 운전면허 적성검사·갱신 기간이 기존 연말(12월 31일) 집중 방식에서 개인별 생일 전후 6개월로 분산됐습니다.',
+        keyFacts: [
+          '시행일: 2026-01-01',
+          '기존: 갱신 연도 1월 1일 ~ 12월 31일',
+          '개정: 개인별 생일 전후 6개월',
+          '주의: 면허증 표기 갱신 기간 개별 확인 필수'
+        ],
+        sources: [
+          { name: '대한민국 정책브리핑 (2026 도로교통법령)', url: 'https://www.korea.kr/news/policyNewsView.do?newsId=148957500' },
+          { name: '도로교통법령 안내 (2026.01.30)', url: 'https://www.korea.kr/news/customizedNewsView.do?newsId=148958728' }
+        ],
+        verification: '공식 확인',
+        mainKeyword: '운전면허 갱신 기간 변경',
+        relatedKeywords: ['운전면허 생일 전후 6개월', '적성검사 갱신 기한', '개정 도로교통법'],
+        tags: ['운전면허갱신', '도로교통법', '적성검사', '운전자꿀팁'],
+        publishStatus: '대기'
+      },
+      {
+        id: 'life-03',
+        title: '출퇴근 교통비 줄이는 K-패스 ‘모두의 카드’ 환급 조건과 활용 팁',
+        category: '생활꿀팁·소비',
+        audience: '직장인·학생',
+        urgency: '상시형',
+        deadline: '상시(월 15회 이상 이용)',
+        summary: '2026년 1월 1일 도입된 K-패스 정액제 ‘모두의 카드’는 한 달 환급 기준금액을 초과한 대중교통비를 돌려줍니다. 버스·지하철(신분당선)·GTX까지 적용되며 회원가입이 필수입니다.',
+        keyFacts: [
+          '도입일: 2026-01-01',
+          '조건: 월 15회 이상 대중교통 이용 + 회원가입 필수',
+          '적용 범위: 버스·지하철(신분당선)·GTX',
+          '유형: 일반형·플러스형 및 65세 이상 어르신 유형(30%)'
+        ],
+        sources: [
+          { name: '대한민국 정책브리핑 (모두의 카드 출시)', url: 'https://www.korea.kr/news/policyNewsView.do?newsId=148956562' },
+          { name: '대한민국 정책브리핑 (2026년 K-패스)', url: 'https://www.korea.kr/multi/mediaNewsView.do?newsId=148957286' }
+        ],
+        verification: '공식 확인',
+        mainKeyword: 'K-패스 모두의 카드',
+        relatedKeywords: ['K-패스 환급 조건', '대중교통 정액권', 'GTX 환급 카드'],
+        tags: ['K패스', '모두의카드', '교통비절약', '출퇴근꿀팁'],
+        publishStatus: '대기'
+      }
+    ];
+
+    /**
+     * =========================================================================
+     * 대시보드 상태 및 상수
+     * =========================================================================
+     */
+    const CATEGORIES = ['전체', '세금·연말정산', '금융·절약', '지원금·정책', 'IT·앱·AI', '생활꿀팁·소비'];
+    const STORAGE_KEY_ITEMS = 'hanip_info_items_v1';
+    const STORAGE_KEY_QUEUE = 'hanip_info_queue_v1';
+    const STORAGE_KEY_STATUS = 'hanip_info_status_map_v1';
+
+    let state = {
+      items: [],
+      queueIds: [],
+      referenceDate: new Date(),
+      category: '전체',
+      urgency: '전체',
+      verification: '전체',
+      publishStatus: '전체',
+      search: '',
+      sort: 'deadline',
+      serverMode: false,
+      lastUpdated: null,
+      dataMode: 'seed'
+    };
+
+    let toastTimer = null;
+
+    /**
+     * =========================================================================
+     * 안전한 스토리지 & 유틸리티
+     * =========================================================================
+     */
+    function safeStorageGet(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch (e) {
+        return fallback;
+      }
+    }
+
+    function safeStorageSet(key, value) {
+      try {
+        localStorage.setItem(key, JSON.stringify(value));
+      } catch (e) {
+        // 스토리지 제한 환경에서는 인메모리로 계속 동작
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function normalizeItem(raw, idx = 0) {
+      const allowedCategories = CATEGORIES.slice(1);
+      const allowedUrgency = ['마감임박', '시즌형', '상시형'];
+      const allowedVerification = ['공식 확인', '교차 확인 필요'];
+      const allowedStatus = ['대기', '작성완료', '보류'];
+
+      const safeCategory = allowedCategories.includes(raw.category) ? raw.category : '생활꿀팁·소비';
+      const safeUrgency = allowedUrgency.includes(raw.urgency) ? raw.urgency : '상시형';
+      const safeVerification = allowedVerification.includes(raw.verification) ? raw.verification : '교차 확인 필요';
+      const safeStatus = allowedStatus.includes(raw.publishStatus) ? raw.publishStatus : '대기';
+
+      const keyFacts = Array.isArray(raw.keyFacts)
+        ? raw.keyFacts.map(String).filter(Boolean)
+        : (typeof raw.keyFacts === 'string' && raw.keyFacts.trim() ? [raw.keyFacts.trim()] : ['확인 불가']);
+
+      const sources = Array.isArray(raw.sources)
+        ? raw.sources
+            .filter(s => s && typeof s.url === 'string' && /^https?:\/\//i.test(s.url))
+            .map(s => ({ name: String(s.name || '공식 출처'), url: String(s.url) }))
+        : [];
+
+      const relatedKeywords = Array.isArray(raw.relatedKeywords)
+        ? raw.relatedKeywords.map(String).filter(Boolean)
+        : [];
+
+      const tags = Array.isArray(raw.tags)
+        ? Array.from(new Set(raw.tags.map(t => String(t).replace(/^#/, '').trim()).filter(Boolean)))
+        : [];
+
+      return {
+        id: String(raw.id || `item-${Date.now()}-${idx}`),
+        title: String(raw.title || '제목 미지정'),
+        category: safeCategory,
+        audience: String(raw.audience || '전체'),
+        urgency: safeUrgency,
+        deadline: String(raw.deadline || '확인 불가'),
+        summary: String(raw.summary || '요약 정보 확인 불가'),
+        keyFacts,
+        sources,
+        verification: safeVerification,
+        mainKeyword: String(raw.mainKeyword || ''),
+        relatedKeywords,
+        tags,
+        publishStatus: safeStatus
+      };
+    }
+
+    function formatDateYMD(date) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const d = String(date.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function getDayDiffFromRef(deadlineStr, refDate) {
+      const match = String(deadlineStr || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (!match) return null;
+      const target = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+      const base = new Date(refDate.getFullYear(), refDate.getMonth(), refDate.getDate());
+      const diffMs = target.getTime() - base.getTime();
+      return Math.round(diffMs / (1000 * 60 * 60 * 24));
+    }
+
+    function getDdayBadge(deadlineStr, refDate) {
+      const diff = getDayDiffFromRef(deadlineStr, refDate);
+      if (diff === null) {
+        return { label: '상시', cls: 'bg-slate-100 text-slate-600 border-slate-200', sortValue: 999999 };
+      }
+      if (diff === 0) {
+        return { label: 'D-DAY', cls: 'bg-rose-600 text-white border-rose-600', sortValue: 0 };
+      }
+      if (diff > 0 && diff <= 14) {
+        return { label: `D-${diff}`, cls: 'bg-rose-50 text-rose-700 border-rose-200', sortValue: diff };
+      }
+      if (diff > 14 && diff <= 60) {
+        return { label: `D-${diff}`, cls: 'bg-amber-50 text-amber-700 border-amber-200', sortValue: diff };
+      }
+      if (diff > 60) {
+        return { label: `D-${diff}`, cls: 'bg-slate-100 text-slate-600 border-slate-200', sortValue: diff };
+      }
+      return { label: `D+${Math.abs(diff)} 경과`, cls: 'bg-slate-200 text-slate-600 border-slate-300', sortValue: 500000 + Math.abs(diff) };
+    }
+
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      const text = document.getElementById('toastText');
+      text.textContent = message;
+      toast.classList.remove('opacity-0', 'translate-y-2');
+      toast.classList.add('opacity-100', 'translate-y-0');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        toast.classList.remove('opacity-100', 'translate-y-0');
+      }, 2200);
+    }
+
+    function copyText(text, successMsg) {
+      const fallback = () => {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.left = '-9999px';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          showToast(successMsg || '복사되었습니다.');
+        } catch (err) {
+          showToast('복사에 실패했습니다. 직접 선택해 복사해 주세요.');
+        }
+      };
+
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text)
+          .then(() => showToast(successMsg || '복사되었습니다.'))
+          .catch(fallback);
+      } else {
+        fallback();
+      }
+    }
+
+    function buildRefreshPrompt(dateObj) {
+      const ymd = formatDateYMD(dateObj);
+      return [
+        `오늘 날짜(${ymd}) 기준으로 블로그 '한입 정보'용 최신 정보성 글감을 조사해 주세요.`,
+        `카테고리: 세금·연말정산, 금융·절약, 지원금·정책, IT·앱·AI, 생활꿀팁·소비 (각 3건씩 총 15건).`,
+        `조건:`,
+        `- 수동 [내 경험] 메모 필드는 제외하고 자동화용 JSON 배열로만 출력`,
+        `- 실제 공식 출처 URL(government/.go.kr/.or.kr 등)과 확인된 수치·마감일만 기재 (미확인은 '확인 불가')`,
+        `- 필수 키: id, title, category, audience, urgency(마감임박|시즌형|상시형), deadline, summary, keyFacts[], sources[{name,url}], verification(공식 확인|교차 확인 필요), mainKeyword, relatedKeywords[], tags[], publishStatus('대기')`
+      ].join('\n');
+    }
+
+    /**
+     * =========================================================================
+     * 데이터 로드 / 저장 / 필터 / 정렬
+     * =========================================================================
+     */
+    function initData() {
+      const savedItems = safeStorageGet(STORAGE_KEY_ITEMS, null);
+      const savedStatusMap = safeStorageGet(STORAGE_KEY_STATUS, {});
+      const savedQueue = safeStorageGet(STORAGE_KEY_QUEUE, []);
+
+      const baseItems = Array.isArray(savedItems) && savedItems.length > 0 ? savedItems : SEED_ITEMS;
+      state.items = baseItems.map((item, idx) => {
+        const normalized = normalizeItem(item, idx);
+        if (savedStatusMap && savedStatusMap[normalized.id]) {
+          normalized.publishStatus = savedStatusMap[normalized.id];
+        }
+        return normalized;
+      });
+      state.queueIds = Array.isArray(savedQueue)
+        ? savedQueue.filter(id => state.items.some(it => it.id === id))
+        : [];
+    }
+
+    function persistItems() {
+      safeStorageSet(STORAGE_KEY_ITEMS, state.items);
+      const statusMap = {};
+      state.items.forEach(it => { statusMap[it.id] = it.publishStatus; });
+      safeStorageSet(STORAGE_KEY_STATUS, statusMap);
+    }
+
+    function persistQueue() {
+      safeStorageSet(STORAGE_KEY_QUEUE, state.queueIds);
+    }
+
+    function getFilteredItems() {
+      const q = state.search.trim().toLowerCase();
+      const filtered = state.items.filter(item => {
+        if (state.category !== '전체' && item.category !== state.category) return false;
+        if (state.urgency !== '전체' && item.urgency !== state.urgency) return false;
+        if (state.verification !== '전체' && item.verification !== state.verification) return false;
+        if (state.publishStatus !== '전체' && item.publishStatus !== state.publishStatus) return false;
+        if (q) {
+          const hay = [
+            item.title,
+            item.category,
+            item.audience,
+            item.summary,
+            item.deadline,
+            item.mainKeyword,
+            ...(item.relatedKeywords || []),
+            ...(item.tags || []),
+            ...(item.keyFacts || [])
+          ].join(' ').toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const urgencyRank = { '마감임박': 0, '시즌형': 1, '상시형': 2 };
+
+      filtered.sort((a, b) => {
+        if (state.sort === 'deadline') {
+          const da = getDdayBadge(a.deadline, state.referenceDate).sortValue;
+          const db = getDdayBadge(b.deadline, state.referenceDate).sortValue;
+          if (da !== db) return da - db;
+          const ua = urgencyRank[a.urgency] ?? 9;
+          const ub = urgencyRank[b.urgency] ?? 9;
+          if (ua !== ub) return ua - ub;
+          return a.title.localeCompare(b.title, 'ko');
+        }
+        if (state.sort === 'category') {
+          const ca = CATEGORIES.indexOf(a.category);
+          const cb = CATEGORIES.indexOf(b.category);
+          if (ca !== cb) return ca - cb;
+          return a.title.localeCompare(b.title, 'ko');
+        }
+        return a.title.localeCompare(b.title, 'ko');
+      });
+
+      return filtered;
+    }
+
+    /**
+     * =========================================================================
+     * 렌더링
+     * =========================================================================
+     */
+    function renderAll() {
+      renderHeaderAndKpi();
+      renderCategoryTabs();
+      renderCards();
+      renderQueueDrawer();
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+      }
+    }
+
+    function renderHeaderAndKpi() {
+      const ymd = formatDateYMD(state.referenceDate);
+      const updatedSuffix = state.lastUpdated
+        ? ` · 최근 수집 ${formatIsoShort(state.lastUpdated)}`
+        : (state.serverMode ? ' · 서버 연동됨' : ' · 내장 시드 모드');
+      document.getElementById('referenceDateLabel').textContent = `기준일 ${ymd} · D-day 자동 계산${updatedSuffix}`;
+
+      const total = state.items.length;
+      const urgent = state.items.filter(i => i.urgency === '마감임박').length;
+      const verified = state.items.filter(i => i.verification === '공식 확인').length;
+      const needCross = total - verified;
+      const pending = state.items.filter(i => i.publishStatus === '대기').length;
+      const done = state.items.filter(i => i.publishStatus === '작성완료').length;
+      const hold = state.items.filter(i => i.publishStatus === '보류').length;
+      const uniqueCats = new Set(state.items.map(i => i.category)).size;
+
+      document.getElementById('kpiTotal').textContent = String(total);
+      document.getElementById('kpiTotalSub').textContent = `${uniqueCats}개 카테고리 수록`;
+      document.getElementById('kpiUrgent').textContent = String(urgent);
+      document.getElementById('kpiVerified').textContent = String(verified);
+      document.getElementById('kpiVerifySub').textContent = `건 (교차 확인 ${needCross}건)`;
+      document.getElementById('kpiPending').textContent = String(pending);
+      document.getElementById('kpiDone').textContent = String(done);
+      document.getElementById('kpiHoldSub').textContent = `보류 ${hold}건`;
+      document.getElementById('queueCountBadge').textContent = String(state.queueIds.length);
+    }
+
+    function renderCategoryTabs() {
+      const wrap = document.getElementById('categoryTabs');
+      wrap.innerHTML = CATEGORIES.map(cat => {
+        const count = cat === '전체'
+          ? state.items.length
+          : state.items.filter(i => i.category === cat).length;
+        const active = state.category === cat;
+        const cls = active
+          ? 'bg-teal-700 text-white border-teal-700 shadow-sm'
+          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900';
+        return `
+          <button type="button" role="tab" aria-selected="${active}" data-category="${escapeHtml(cat)}"
+            class="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition cursor-pointer ${cls}">
+            <span>${escapeHtml(cat)}</span>
+            <span class="text-[10px] ${active ? 'text-teal-100' : 'text-slate-400'}">${count}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function getUrgencyBadgeClass(urgency) {
+      if (urgency === '마감임박') return 'bg-rose-50 text-rose-700 border-rose-200';
+      if (urgency === '시즌형') return 'bg-amber-50 text-amber-700 border-amber-200';
+      return 'bg-teal-50 text-teal-700 border-teal-200';
+    }
+
+    function getStatusSelectClass(status) {
+      if (status === '작성완료') return 'bg-emerald-50 text-emerald-800 border-emerald-200';
+      if (status === '보류') return 'bg-slate-100 text-slate-600 border-slate-300';
+      return 'bg-white text-slate-800 border-slate-200';
+    }
+
+    function renderCards() {
+      const list = getFilteredItems();
+      const grid = document.getElementById('cardsGrid');
+      const empty = document.getElementById('emptyState');
+      document.getElementById('resultCountLabel').textContent = `표시 중: ${list.length}건 / 전체 ${state.items.length}건`;
+
+      if (list.length === 0) {
+        grid.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+
+      empty.classList.add('hidden');
+      grid.innerHTML = list.map(item => {
+        const dday = getDdayBadge(item.deadline, state.referenceDate);
+        const inQueue = state.queueIds.includes(item.id);
+        const verifyCls = item.verification === '공식 확인'
+          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+          : 'bg-orange-50 text-orange-700 border-orange-200';
+
+        const factsHtml = (item.keyFacts || []).slice(0, 4).map(f =>
+          `<li class="flex items-start gap-1.5 text-[11px] leading-snug text-slate-600">
+            <span class="mt-1.5 w-1 h-1 rounded-full bg-teal-600 shrink-0"></span>
+            <span>${escapeHtml(f)}</span>
+          </li>`
+        ).join('');
+
+        const sourcesHtml = (item.sources && item.sources.length > 0)
+          ? item.sources.map(src => `
+              <a href="${escapeHtml(src.url)}" target="_blank" rel="noopener noreferrer"
+                 class="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium bg-slate-50 hover:bg-teal-50 text-slate-700 hover:text-teal-800 border border-slate-200 hover:border-teal-200 transition">
+                <i data-lucide="external-link" class="w-3 h-3 shrink-0"></i>
+                <span class="truncate max-w-[170px]">${escapeHtml(src.name)}</span>
+              </a>
+            `).join('')
+          : `<span class="text-[11px] text-slate-400">출처: 확인 불가</span>`;
+
+        const tagsHtml = (item.tags || []).slice(0, 5).map(t =>
+          `<span class="inline-block px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px]">#${escapeHtml(t)}</span>`
+        ).join('');
+
+        return `
+          <article class="bg-white border ${inQueue ? 'border-teal-500 ring-1 ring-teal-500/20' : 'border-slate-200'} rounded-2xl p-4 shadow-sm hover:shadow-md transition flex flex-col gap-3">
+            <!-- 상단 배지 행 -->
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-700">${escapeHtml(item.category)}</span>
+                <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border ${getUrgencyBadgeClass(item.urgency)}">${escapeHtml(item.urgency)}</span>
+                <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border ${dday.cls}">${escapeHtml(dday.label)}</span>
+              </div>
+              <button type="button" data-toggle-queue="${escapeHtml(item.id)}" aria-label="발행 큐 담기 또는 빼기" title="${inQueue ? '발행 큐에서 빼기' : '발행 큐에 담기'}"
+                class="shrink-0 p-1.5 rounded-lg border transition cursor-pointer ${inQueue ? 'bg-teal-700 text-white border-teal-700' : 'bg-white text-slate-400 border-slate-200 hover:text-teal-700 hover:border-teal-300'}">
+                <i data-lucide="${inQueue ? 'bookmark-check' : 'bookmark'}" class="w-4 h-4"></i>
+              </button>
+            </div>
+
+            <!-- 제목 및 메타 -->
+            <div>
+              <h3 class="text-[15px] font-bold leading-snug text-slate-900">${escapeHtml(item.title)}</h3>
+              <div class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500">
+                <span class="inline-flex items-center gap-1">
+                  <i data-lucide="users" class="w-3 h-3 text-slate-400"></i>
+                  ${escapeHtml(item.audience)}
+                </span>
+                <span class="inline-flex items-center gap-1">
+                  <i data-lucide="calendar" class="w-3 h-3 text-slate-400"></i>
+                  ${escapeHtml(item.deadline)}
+                </span>
+                <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium border ${verifyCls}">
+                  ${escapeHtml(item.verification)}
+                </span>
+              </div>
+            </div>
+
+            <!-- 핵심 요약 2줄 -->
+            <p class="text-xs leading-relaxed text-slate-600 line-clamp-2">${escapeHtml(item.summary)}</p>
+
+            <!-- 핵심 숫자·조건 -->
+            <div class="rounded-xl bg-slate-50/90 border border-slate-100 p-3 space-y-1.5">
+              <div class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">핵심 숫자 · 조건</div>
+              <ul class="space-y-1">${factsHtml}</ul>
+            </div>
+
+            <!-- 키워드 & 태그 -->
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-medium text-teal-800 bg-teal-50 px-2 py-0.5 rounded border border-teal-100 truncate" title="메인 키워드: ${escapeHtml(item.mainKeyword)}">
+                  키워드: ${escapeHtml(item.mainKeyword)}
+                </span>
+                <button type="button" data-copy-keywords="${escapeHtml(item.id)}" class="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium text-slate-600 hover:text-teal-700 hover:bg-teal-50 transition cursor-pointer">
+                  <i data-lucide="copy" class="w-3 h-3"></i>
+                  <span>키워드·태그 복사</span>
+                </button>
+              </div>
+              <div class="flex flex-wrap gap-1">${tagsHtml}</div>
+            </div>
+
+            <!-- 공식 출처 링크 -->
+            <div class="flex flex-wrap gap-1.5 pt-0.5">${sourcesHtml}</div>
+
+            <!-- 하단 액션 바 -->
+            <div class="mt-auto pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5">
+                <label class="text-[11px] text-slate-400" for="status-${escapeHtml(item.id)}">발행</label>
+                <select id="status-${escapeHtml(item.id)}" data-status-select="${escapeHtml(item.id)}"
+                  class="px-2 py-1 rounded-lg text-xs font-semibold border focus:outline-none focus:ring-2 focus:ring-teal-600/20 cursor-pointer ${getStatusSelectClass(item.publishStatus)}">
+                  <option value="대기" ${item.publishStatus === '대기' ? 'selected' : ''}>대기</option>
+                  <option value="작성완료" ${item.publishStatus === '작성완료' ? 'selected' : ''}>작성완료</option>
+                  <option value="보류" ${item.publishStatus === '보류' ? 'selected' : ''}>보류</option>
+                </select>
+              </div>
+              <button type="button" data-toggle-queue="${escapeHtml(item.id)}"
+                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium border transition cursor-pointer ${inQueue ? 'bg-teal-50 text-teal-800 border-teal-200 hover:bg-teal-100' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}">
+                <i data-lucide="${inQueue ? 'check' : 'plus'}" class="w-3.5 h-3.5"></i>
+                <span>${inQueue ? '큐 담김' : '발행 큐 담기'}</span>
+              </button>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function renderQueueDrawer() {
+      const listEl = document.getElementById('queueList');
+      const countEl = document.getElementById('queueDrawerCount');
+      const queuedItems = state.queueIds
+        .map(id => state.items.find(it => it.id === id))
+        .filter(Boolean);
+
+      countEl.textContent = `(${queuedItems.length})`;
+
+      if (queuedItems.length === 0) {
+        listEl.innerHTML = `
+          <div class="h-full flex flex-col items-center justify-center text-center px-6 py-12 text-slate-400">
+            <i data-lucide="bookmark" class="w-9 h-9 mb-2.5 text-slate-300"></i>
+            <p class="text-sm font-medium text-slate-600">발행 큐가 비어 있습니다.</p>
+            <p class="text-xs mt-1">카드 우측 상단의 북마크 버튼을 눌러 작성할 글감을 모아 보세요.</p>
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = queuedItems.map((it, idx) => {
+        const dday = getDdayBadge(it.deadline, state.referenceDate);
+        return `
+          <div class="rounded-xl border border-slate-200 bg-white p-3 space-y-1.5">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-[10px] font-bold text-teal-700">#${idx + 1}</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-medium">${escapeHtml(it.category)}</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded border ${dday.cls} font-medium">${escapeHtml(dday.label)}</span>
+              </div>
+              <button type="button" data-remove-queue="${escapeHtml(it.id)}" class="p-1 text-slate-400 hover:text-rose-600 cursor-pointer" aria-label="큐에서 제거">
+                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+            <p class="text-xs font-bold text-slate-900 leading-snug">${escapeHtml(it.title)}</p>
+            <p class="text-[11px] text-slate-500">메인 키워드: ${escapeHtml(it.mainKeyword)} · 마감: ${escapeHtml(it.deadline)}</p>
+          </div>
+        `;
+      }).join('');
+    }
+
+    /**
+     * =========================================================================
+     * 모달 제어 & 내보내기/가져오기/큐 복사
+     * =========================================================================
+     */
+    function openModal(id) {
+      document.getElementById(id).classList.remove('hidden');
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+      }
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    function updateExportPreview() {
+      const scope = document.querySelector('input[name="exportScope"]:checked')?.value || 'all';
+      const filtered = getFilteredItems();
+      const target = scope === 'filtered' ? filtered : state.items;
+      document.getElementById('exportAllCount').textContent = String(state.items.length);
+      document.getElementById('exportFilteredCount').textContent = String(filtered.length);
+      document.getElementById('exportPreview').value = JSON.stringify(target, null, 2);
+    }
+
+    function getQueuedItems() {
+      return state.queueIds
+        .map(id => state.items.find(it => it.id === id))
+        .filter(Boolean);
+    }
+
+    function formatQueueMarkdown(items) {
+      return items.map((it, idx) => {
+        const sourcesText = (it.sources || []).map(s => `[${s.name}](${s.url})`).join(', ') || '확인 불가';
+        const tagsText = (it.tags || []).map(t => `#${t}`).join(' ');
+        const factsText = (it.keyFacts || []).map(f => `  - ${f}`).join('\n');
+        return [
+          `### ${idx + 1}. ${it.title}`,
+          `- 카테고리: ${it.category} | 타깃: ${it.audience} | 시의성: ${it.urgency} | 마감/시행: ${it.deadline}`,
+          `- 검증 상태: ${it.verification} | 발행 상태: ${it.publishStatus}`,
+          `- 요약: ${it.summary}`,
+          `- 핵심 숫자·조건:\n${factsText}`,
+          `- 메인 키워드: ${it.mainKeyword} (연관: ${(it.relatedKeywords || []).join(', ')})`,
+          `- 태그: ${tagsText}`,
+          `- 공식 출처: ${sourcesText}`
+        ].join('\n');
+      }).join('\n\n');
+    }
+
+    function formatQueuePlainText(items) {
+      return items.map((it, idx) => {
+        const sourcesText = (it.sources || []).map(s => `${s.name}: ${s.url}`).join(' / ') || '확인 불가';
+        return [
+          `[${idx + 1}] ${it.title}`,
+          `카테고리: ${it.category} / 타깃: ${it.audience} / 시의성: ${it.urgency} / 마감: ${it.deadline}`,
+          `요약: ${it.summary}`,
+          `핵심: ${(it.keyFacts || []).join(' | ')}`,
+          `메인 키워드: ${it.mainKeyword} / 연관: ${(it.relatedKeywords || []).join(', ')}`,
+          `태그: ${(it.tags || []).map(t => `#${t}`).join(' ')}`,
+          `출처: ${sourcesText}`
+        ].join('\n');
+      }).join('\n\n------------------------------\n\n');
+    }
+
+    /**
+     * =========================================================================
+     * 이벤트 바인딩
+     * =========================================================================
+     */
+    function bindEvents() {
+      // 카테고리 탭 클릭 (위임)
+      document.getElementById('categoryTabs').addEventListener('click', e => {
+        const btn = e.target.closest('button[data-category]');
+        if (!btn) return;
+        state.category = btn.getAttribute('data-category');
+        renderAll();
+      });
+
+      // KPI 카드 빠른 필터
+      document.querySelectorAll('.kpi-card').forEach(card => {
+        card.addEventListener('click', () => {
+          if (card.hasAttribute('data-kpi-reset')) {
+            resetFilters();
+            return;
+          }
+          const rule = card.getAttribute('data-kpi-filter') || '';
+          const [key, val] = rule.split(':');
+          state.category = '전체';
+          state.urgency = key === 'urgency' ? val : '전체';
+          state.verification = key === 'verification' ? val : '전체';
+          state.publishStatus = key === 'status' ? val : '전체';
+          syncFilterControls();
+          renderAll();
+        });
+      });
+
+      // 검색 및 셀렉트 필터
+      document.getElementById('searchInput').addEventListener('input', e => {
+        state.search = e.target.value;
+        renderCards();
+        if (window.lucide) window.lucide.createIcons();
+      });
+      document.getElementById('filterUrgency').addEventListener('change', e => {
+        state.urgency = e.target.value;
+        renderCards();
+        if (window.lucide) window.lucide.createIcons();
+      });
+      document.getElementById('filterVerification').addEventListener('change', e => {
+        state.verification = e.target.value;
+        renderCards();
+        if (window.lucide) window.lucide.createIcons();
+      });
+      document.getElementById('filterStatus').addEventListener('change', e => {
+        state.publishStatus = e.target.value;
+        renderCards();
+        if (window.lucide) window.lucide.createIcons();
+      });
+      document.getElementById('sortOrder').addEventListener('change', e => {
+        state.sort = e.target.value;
+        renderCards();
+        if (window.lucide) window.lucide.createIcons();
+      });
+
+      document.getElementById('btnResetFilters').addEventListener('click', resetFilters);
+      document.getElementById('btnEmptyReset').addEventListener('click', resetFilters);
+
+      // 카드 내부 위임 이벤트
+      document.getElementById('cardsGrid').addEventListener('click', e => {
+        const queueBtn = e.target.closest('button[data-toggle-queue]');
+        if (queueBtn) {
+          const id = queueBtn.getAttribute('data-toggle-queue');
+          toggleQueue(id);
+          return;
+        }
+        const copyBtn = e.target.closest('button[data-copy-keywords]');
+        if (copyBtn) {
+          const id = copyBtn.getAttribute('data-copy-keywords');
+          const item = state.items.find(it => it.id === id);
+          if (!item) return;
+          const payload = [
+            `메인 키워드: ${item.mainKeyword}`,
+            `연관 키워드: ${(item.relatedKeywords || []).join(', ')}`,
+            `태그: ${(item.tags || []).map(t => `#${t}`).join(' ')}`
+          ].join('\n');
+          copyText(payload, '키워드와 태그가 복사되었습니다.');
+        }
+      });
+
+      document.getElementById('cardsGrid').addEventListener('change', e => {
+        const sel = e.target.closest('select[data-status-select]');
+        if (!sel) return;
+        const id = sel.getAttribute('data-status-select');
+        const nextStatus = sel.value;
+        const item = state.items.find(it => it.id === id);
+        if (!item) return;
+        item.publishStatus = nextStatus;
+        persistItems();
+        renderAll();
+        showToast(`발행 상태가 '${nextStatus}'(으)로 저장되었습니다.`);
+      });
+
+      // 발행 큐 사이드 패널
+      document.getElementById('btnOpenQueue').addEventListener('click', () => openModal('drawerQueue'));
+      document.getElementById('queueList').addEventListener('click', e => {
+        const rm = e.target.closest('button[data-remove-queue]');
+        if (!rm) return;
+        const id = rm.getAttribute('data-remove-queue');
+        state.queueIds = state.queueIds.filter(qid => qid !== id);
+        persistQueue();
+        renderAll();
+      });
+      document.getElementById('btnCopyQueueJson').addEventListener('click', () => {
+        const items = getQueuedItems();
+        if (!items.length) return showToast('발행 큐가 비어 있습니다.');
+        copyText(JSON.stringify(items, null, 2), `발행 큐 ${items.length}건을 JSON으로 복사했습니다.`);
+      });
+      document.getElementById('btnCopyQueueMd').addEventListener('click', () => {
+        const items = getQueuedItems();
+        if (!items.length) return showToast('발행 큐가 비어 있습니다.');
+        copyText(formatQueueMarkdown(items), `발행 큐 ${items.length}건을 마크다운으로 복사했습니다.`);
+      });
+      document.getElementById('btnCopyQueueText').addEventListener('click', () => {
+        const items = getQueuedItems();
+        if (!items.length) return showToast('발행 큐가 비어 있습니다.');
+        copyText(formatQueuePlainText(items), `발행 큐 ${items.length}건을 순수 텍스트로 복사했습니다.`);
+      });
+      document.getElementById('btnClearQueue').addEventListener('click', () => {
+        if (!state.queueIds.length) return;
+        state.queueIds = [];
+        persistQueue();
+        renderAll();
+        showToast('발행 큐를 비웠습니다.');
+      });
+
+      // JSON 내보내기 모달
+      document.getElementById('btnOpenExport').addEventListener('click', () => {
+        updateExportPreview();
+        openModal('modalExport');
+      });
+      document.querySelectorAll('input[name="exportScope"]').forEach(radio => {
+        radio.addEventListener('change', updateExportPreview);
+      });
+      document.getElementById('btnCopyExportJson').addEventListener('click', () => {
+        const val = document.getElementById('exportPreview').value;
+        copyText(val, 'JSON이 클립보드에 복사되었습니다.');
+      });
+      document.getElementById('btnDownloadExportJson').addEventListener('click', () => {
+        const scope = document.querySelector('input[name="exportScope"]:checked')?.value || 'all';
+        const json = document.getElementById('exportPreview').value;
+        const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `hanip_info_${scope}_${formatDateYMD(state.referenceDate)}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('JSON 파일을 다운로드했습니다.');
+      });
+
+      // JSON 가져오기 모달
+      document.getElementById('btnOpenImport').addEventListener('click', () => {
+        document.getElementById('importError').classList.add('hidden');
+        openModal('modalImport');
+      });
+      document.getElementById('importFileInput').addEventListener('change', e => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = ev => {
+          document.getElementById('importTextarea').value = String(ev.target?.result || '');
+          document.getElementById('importError').classList.add('hidden');
+        };
+        reader.readAsText(file, 'utf-8');
+        e.target.value = '';
+      });
+      document.getElementById('btnApplyImport').addEventListener('click', applyJsonImport);
+      document.getElementById('btnRestoreSeed').addEventListener('click', () => {
+        state.items = SEED_ITEMS.map((it, idx) => normalizeItem(it, idx));
+        state.queueIds = [];
+        persistItems();
+        persistQueue();
+        closeModal('modalImport');
+        resetFilters();
+        showToast('기본 검증 데이터(15건)로 복원되었습니다.');
+      });
+
+      // 오늘 날짜 기준 갱신 (서버 모드에서는 ./data/items.json 즉시 재조회)
+      document.getElementById('btnRefreshDate').addEventListener('click', async () => {
+        state.referenceDate = new Date();
+        const loaded = await fetchRemoteItems(true);
+        renderAll();
+        if (loaded) {
+          showToast(`최신 자동 수집 데이터(${state.items.length}건)로 갱신했습니다.`);
+          return;
+        }
+        const ymd = formatDateYMD(state.referenceDate);
+        document.getElementById('refreshModalSubtitle').textContent = `현재 시스템 기준일: ${ymd}`;
+        document.getElementById('refreshPromptText').value = buildRefreshPrompt(state.referenceDate);
+        openModal('modalRefresh');
+      });
+      document.getElementById('btnCopyRefreshPrompt').addEventListener('click', () => {
+        copyText(document.getElementById('refreshPromptText').value, '오늘 기준 재수집 요청 프롬프트를 복사했습니다.');
+      });
+      document.getElementById('btnJumpToImport').addEventListener('click', () => {
+        closeModal('modalRefresh');
+        openModal('modalImport');
+      });
+
+      // 모달 닫기 버튼 & 배경 클릭
+      document.querySelectorAll('[data-close-modal]').forEach(btn => {
+        btn.addEventListener('click', () => closeModal(btn.getAttribute('data-close-modal')));
+      });
+      ['modalExport', 'modalImport', 'modalRefresh', 'modalReadability', 'drawerQueue'].forEach(id => {
+        const el = document.getElementById(id);
+        el.addEventListener('click', e => {
+          if (e.target === el) closeModal(id);
+        });
+      });
+
+      // ESC로 모달 닫기
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') {
+          ['modalExport', 'modalImport', 'modalRefresh', 'modalReadability', 'drawerQueue'].forEach(closeModal);
+        }
+      });
+    }
+
+    function toggleQueue(id) {
+      if (state.queueIds.includes(id)) {
+        state.queueIds = state.queueIds.filter(qid => qid !== id);
+        showToast('발행 큐에서 제외했습니다.');
+      } else {
+        state.queueIds.push(id);
+        showToast('발행 큐에 담았습니다.');
+      }
+      persistQueue();
+      renderAll();
+    }
+
+    function syncFilterControls() {
+      document.getElementById('searchInput').value = state.search;
+      document.getElementById('filterUrgency').value = state.urgency;
+      document.getElementById('filterVerification').value = state.verification;
+      document.getElementById('filterStatus').value = state.publishStatus;
+      document.getElementById('sortOrder').value = state.sort;
+    }
+
+    function resetFilters() {
+      state.category = '전체';
+      state.urgency = '전체';
+      state.verification = '전체';
+      state.publishStatus = '전체';
+      state.search = '';
+      state.sort = 'deadline';
+      syncFilterControls();
+      renderAll();
+    }
+
+    function applyJsonImport() {
+      const errEl = document.getElementById('importError');
+      const rawText = document.getElementById('importTextarea').value.trim();
+      const mode = document.querySelector('input[name="importMode"]:checked')?.value || 'merge';
+
+      if (!rawText) {
+        errEl.textContent = 'JSON 파일을 업로드하거나 텍스트를 붙여넣어 주세요.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      let parsed;
+      try {
+        parsed = JSON.parse(rawText);
+      } catch (err) {
+        errEl.textContent = `JSON 파싱 오류: ${err.message}`;
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      const arr = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.items) ? parsed.items : null);
+      if (!arr || arr.length === 0) {
+        errEl.textContent = '최상위는 비어 있지 않은 JSON 배열([...])이어야 합니다.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      const normalizedList = arr.map((it, idx) => normalizeItem(it, idx));
+      if (mode === 'replace') {
+        state.items = normalizedList;
+        state.queueIds = state.queueIds.filter(id => state.items.some(it => it.id === id));
+      } else {
+        const map = new Map(state.items.map(it => [it.id, it]));
+        normalizedList.forEach(it => map.set(it.id, it));
+        state.items = Array.from(map.values());
+      }
+
+      persistItems();
+      persistQueue();
+      document.getElementById('importTextarea').value = '';
+      errEl.classList.add('hidden');
+      closeModal('modalImport');
+      renderAll();
+      showToast(`${normalizedList.length}건의 글감을 ${mode === 'replace' ? '덮어쓰기' : '병합'}했습니다.`);
+    }
+
+    /**
+     * =========================================================================
+     * 가독성 향상 엔진 (순수 클라이언트 JS)
+     * =========================================================================
+     */
+    const SAMPLE_DRAFT = [
+      '2026년 귀속 연말정산에 대해 알아보겠습니다',
+      '또한, 국세청은 2027년 1월 15일 연말정산 간소화 서비스를 개통합니다. 특히, 올해부터는 자녀 수에 따라 신용카드 소득공제 한도가 최대 400만 원까지 상향됩니다. "놓치기 쉬운 공제 항목은 꼭 챙기세요." 다양한 공제 자료가 제공되므로 미리 확인하는 것이 좋습니다. 무엇보다, 일괄제공 동의는 2027년 1월 19일까지 마쳐야 합니다.',
+      '1. 확인해야 할 핵심 일정',
+      '기존에 계속 근무 중이라면 재동의는 필요 없습니다. 자세한 안내는 https://www.nts.go.kr 에서 확인할 수 있습니다. 정리하자면, 연말 지출 마감은 2026년 12월 31일입니다. 도움이 되셨길 바랍니다. 궁금하신 점이 있으시다면 댓글로 남겨주시기 바랍니다.'
+    ].join('\n\n');
+
+    function hasBatchim(char) {
+      if (!char) return false;
+      const code = char.charCodeAt(0);
+      if (code < 0xac00 || code > 0xd7a3) return false;
+      return (code - 0xac00) % 28 !== 0;
+    }
+
+    function pickEulReul(word) {
+      const last = word ? word[word.length - 1] : '';
+      return hasBatchim(last) ? '을' : '를';
+    }
+
+    function maskProtectedSegments(text) {
+      const tokens = [];
+      const masked = text.replace(/(https?:\/\/[^\s)]+|"[^"\n]*"|“[^”\n]*”)/g, match => {
+        const key = `__PROTECTED_${tokens.length}__`;
+        tokens.push({ key, value: match });
+        return key;
+      });
+      return { masked, tokens };
+    }
+
+    function unmaskProtectedSegments(text, tokens) {
+      let out = text;
+      tokens.forEach(({ key, value }) => {
+        out = out.split(key).join(value);
+      });
+      return out;
+    }
+
+    function isHeadingLine(line) {
+      const trimmed = line.trim();
+      if (!trimmed) return false;
+      if (/^(#{1,6}\s|\d+[.)]\s|[■▶●◆★※•-])/.test(trimmed)) return true;
+      if (trimmed.length <= 34 && !/[.!?]$/.test(trimmed) && !/요$/.test(trimmed)) return true;
+      return false;
+    }
+
+    function splitSentencesKorean(paragraph) {
+      const matches = paragraph.match(/[^.!?\n]+[.!?]+|[^.!?\n]+$/g);
+      if (!matches) return [paragraph.trim()].filter(Boolean);
+      return matches.map(s => s.trim()).filter(Boolean);
+    }
+
+    function runReadabilityEnhancer(rawInput) {
+      const changes = [];
+      let aiCount = 0;
+      let toneCount = 0;
+
+      const { masked, tokens } = maskProtectedSegments(rawInput.replace(/\r\n/g, '\n'));
+
+      let text = masked;
+
+      // 1. AI 상투어·접속사 삭제/순화
+      const aiDeleteRules = [
+        { label: '또한,', regex: /(^|[\s])또한\s*,?\s*/g },
+        { label: '특히,', regex: /(^|[\s])특히\s*,?\s*/g },
+        { label: '무엇보다,', regex: /(^|[\s])무엇보다\s*,?\s*/g },
+        { label: '정리하자면,', regex: /(^|[\s])정리하자면\s*,?\s*/g }
+      ];
+      aiDeleteRules.forEach(rule => {
+        text = text.replace(rule.regex, (m, p1) => {
+          aiCount++;
+          changes.push({ type: 'AI 표현', from: m.trim(), to: '(삭제)' });
+          return p1 === '\n' ? '\n' : (p1 ? ' ' : '');
+        });
+      });
+
+      text = text.replace(/([가-힣A-Za-z0-9]+)에\s*대해\s*알아보겠습니다\.?/g, (m, word) => {
+        aiCount++;
+        const replaced = `${word}${pickEulReul(word)} 짚어 볼게요.`;
+        changes.push({ type: 'AI 표현', from: m, to: replaced });
+        return replaced;
+      });
+
+      const aiPhraseRules = [
+        { regex: /다양한\s+/g, to: '여러 ', fromLabel: '다양한' },
+        { regex: /도움이\s*되셨길\s*바랍니다/g, to: '도움이 됐으면 좋겠어요', fromLabel: '도움이 되셨길 바랍니다' },
+        { regex: /궁금하신\s*점이\s*있으시다면/g, to: '궁금한 점이 있으면', fromLabel: '궁금하신 점이 있으시다면' },
+        { regex: /남겨주시기\s*바랍니다/g, to: '남겨 주세요', fromLabel: '남겨주시기 바랍니다' }
+      ];
+      aiPhraseRules.forEach(rule => {
+        text = text.replace(rule.regex, m => {
+          aiCount++;
+          changes.push({ type: 'AI 표현', from: rule.fromLabel, to: rule.to.trim() });
+          return rule.to;
+        });
+      });
+
+      // 2. 말투 통일 (합쇼체 -> 해요체)
+      // 받침 유무에 따른 ~입니다 변환
+      text = text.replace(/([가-힣A-Za-z0-9])입니다/g, (m, ch) => {
+        toneCount++;
+        const suffix = hasBatchim(ch) ? '이에요' : '예요';
+        const replaced = `${ch}${suffix}`;
+        changes.push({ type: '말투', from: m, to: replaced });
+        return replaced;
+      });
+
+      const tonePairs = [
+        ['확인합니다', '확인해요'],
+        ['신청합니다', '신청해요'],
+        ['사용합니다', '사용해요'],
+        ['제공합니다', '제공해요'],
+        ['운영합니다', '운영해요'],
+        ['지급합니다', '지급해요'],
+        ['적용합니다', '적용해요'],
+        ['알아봅니다', '알아봐요'],
+        ['살펴봅니다', '살펴봐요'],
+        ['들어갑니다', '들어가요'],
+        ['만듭니다', '만들어요'],
+        ['나옵니다', '나와요'],
+        ['바뀝니다', '바뀌어요'],
+        ['생깁니다', '생겨요'],
+        ['보입니다', '보여요'],
+        ['드립니다', '드려요'],
+        ['바랍니다', '바라요'],
+        ['합니다', '해요'],
+        ['됩니다', '돼요'],
+        ['있습니다', '있어요'],
+        ['없습니다', '없어요'],
+        ['같습니다', '같아요'],
+        ['않습니다', '않아요'],
+        ['좋습니다', '좋아요'],
+        ['받습니다', '받아요'],
+        ['집니다', '져요'],
+        ['듭니다', '들어요'],
+        ['납니다', '나요'],
+        ['갑니다', '가요'],
+        ['봅니다', '봐요'],
+        ['줍니다', '줘요'],
+        ['옵니다', '와요'],
+        ['씁니다', '써요'],
+        ['큽니다', '커요'],
+        ['았습니다', '았어요'],
+        ['었습니다', '었어요'],
+        ['였습니다', '였어요'],
+        ['했습니다', '했어요'],
+        ['됐습니다', '됐어요'],
+        ['습니다', '어요']
+      ];
+
+      tonePairs.forEach(([from, to]) => {
+        const re = new RegExp(from, 'g');
+        text = text.replace(re, m => {
+          toneCount++;
+          changes.push({ type: '말투', from: m, to });
+          return to;
+        });
+      });
+
+      // 공백 정리
+      text = text
+        .split('\n')
+        .map(line => line.replace(/[ \t]{2,}/g, ' ').replace(/^\s+/, '').replace(/\s+$/, ''))
+        .join('\n');
+
+      // 3. 문장 호흡 (모바일 가독성: 기본 2문장 단위 분리)
+      const blocks = text.split(/\n\s*\n/).map(b => b.trim()).filter(Boolean);
+      const outputBlocks = [];
+      let splitCount = 0;
+
+      blocks.forEach(block => {
+        const lines = block.split('\n').map(l => l.trim()).filter(Boolean);
+        lines.forEach(line => {
+          if (isHeadingLine(line)) {
+            outputBlocks.push(line);
+            return;
+          }
+          const sentences = splitSentencesKorean(line);
+          if (sentences.length > 2) {
+            for (let i = 0; i < sentences.length; i += 2) {
+              outputBlocks.push(sentences.slice(i, i + 2).join(' '));
+              if (i + 2 < sentences.length) splitCount++;
+            }
+          } else {
+            outputBlocks.push(sentences.join(' '));
+          }
+        });
+      });
+
+      const finalText = unmaskProtectedSegments(outputBlocks.join('\n\n'), tokens);
+
+      // 연속된 짧은 동일 종결 안내 체크
+      const allSents = outputBlocks
+        .filter(b => !isHeadingLine(b))
+        .flatMap(b => splitSentencesKorean(b));
+      let sameEndingStreak = 0;
+      let prevEnding = '';
+      let hasRepeatedShortEnding = false;
+      allSents.forEach(s => {
+        const m = s.match(/(해요|예요|이에요|돼요|있어요|없어요|어요|아요|볼게요)[.!?]?$/);
+        const end = m ? m[1] : '';
+        if (end && end === prevEnding && s.length <= 36) {
+          sameEndingStreak++;
+          if (sameEndingStreak >= 2) hasRepeatedShortEnding = true;
+        } else {
+          sameEndingStreak = 0;
+        }
+        prevEnding = end;
+      });
+
+      // 4. 가독성 체크 4항목 & 100점 점수
+      const firstPara = (outputBlocks.find(b => !isHeadingLine(b)) || outputBlocks[0] || '');
+      const hasHook = /[?]|"[^"]+"|“[^”]+”|\d+/.test(unmaskProtectedSegments(firstPara, tokens));
+
+      const longParas = outputBlocks.filter(b => !isHeadingLine(b) && splitSentencesKorean(b).length >= 3);
+      const veryLongLen = outputBlocks.filter(b => !isHeadingLine(b) && unmaskProtectedSegments(b, tokens).length > 165);
+      const spacingPass = longParas.length === 0 && veryLongLen.length === 0;
+      const spacingPartial = longParas.length === 0 && veryLongLen.length > 0;
+
+      const remainingAi = (outputBlocks.join('\n').match(/(또한,|특히,|무엇보다,|정리하자면,|에\s*대해\s*알아보겠습니다|도움이\s*되셨길\s*바랍니다|궁금하신\s*점이\s*있으시다면)/g) || []).length;
+      const aiPass = remainingAi === 0;
+
+      const remainingFormal = (outputBlocks.join('\n').match(/(입니다|합니다|됩니다|있습니다|없습니다|습니다|ㅂ니다)/g) || []).length;
+      const tonePass = remainingFormal === 0;
+
+      const score =
+        (hasHook ? 25 : 10) +
+        (spacingPass ? 25 : (spacingPartial ? 18 : 10)) +
+        (aiPass ? 25 : (remainingAi === 1 ? 12 : 0)) +
+        (tonePass ? 25 : 10);
+
+      const checklist = [
+        {
+          title: '도입부 훅 여부',
+          ok: hasHook,
+          detail: hasHook ? '첫 문단에 질문/인용/수치 중 훅 요소가 있습니다.' : '첫 문단에 질문(?), 큰따옴표, 구체적 숫자를 추가해 보세요.'
+        },
+        {
+          title: '문단 여백 여부',
+          ok: spacingPass,
+          detail: spacingPass ? '모든 본문 문단이 2문장 이내로 쾌적합니다.' : (spacingPartial ? '문장 수는 적절하나 165자 초과 문단이 있습니다.' : `3문장 이상 뭉친 문단이 ${longParas.length}개 있습니다.`)
+        },
+        {
+          title: 'AI 접속사·상투어 잔존',
+          ok: aiPass,
+          detail: aiPass ? '검출된 상투어·접속사 잔존 0건입니다.' : `잔존 표현이 ${remainingAi}건 남았습니다.`
+        },
+        {
+          title: '말투 혼용(자연스러움)',
+          ok: tonePass,
+          detail: tonePass ? '합쇼체 혼용 없이 해요체로 통일됐습니다.' : `합쇼체 표현 ${remainingFormal}건이 남아 있습니다.`
+        }
+      ];
+
+      return {
+        output: finalText,
+        aiCount,
+        toneCount,
+        splitCount,
+        changes,
+        score,
+        checklist,
+        hasRepeatedShortEnding
+      };
+    }
+
+    function renderReadabilityResult(res) {
+      document.getElementById('readabilityEmpty').classList.add('hidden');
+      document.getElementById('readabilityResults').classList.remove('hidden');
+
+      document.getElementById('readabilityOutputText').value = res.output;
+      document.getElementById('readabilityMobilePreviewBody').textContent = res.output;
+
+      document.getElementById('badgeAiCount').textContent = `AI 표현 ${res.aiCount}건`;
+      document.getElementById('badgeToneCount').textContent = `말투 변환 ${res.toneCount}건`;
+      document.getElementById('badgeSplitCount').textContent = `문단 재분리 ${res.splitCount}곳`;
+
+      const scoreNum = document.getElementById('readabilityScoreNum');
+      const scoreBar = document.getElementById('readabilityScoreBar');
+      const scoreComment = document.getElementById('readabilityScoreComment');
+      scoreNum.textContent = String(res.score);
+      scoreBar.style.width = `${res.score}%`;
+      if (res.score >= 90) {
+        scoreBar.className = 'h-full rounded-full bg-emerald-600 transition-all duration-300';
+        scoreComment.textContent = '발행 바로 가능! 모바일 가독성과 말투가 매우 깔끔합니다.';
+      } else if (res.score >= 70) {
+        scoreBar.className = 'h-full rounded-full bg-amber-500 transition-all duration-300';
+        scoreComment.textContent = '대체로 좋습니다. 보완 표시된 항목만 한 번 더 다듬어 보세요.';
+      } else {
+        scoreBar.className = 'h-full rounded-full bg-rose-500 transition-all duration-300';
+        scoreComment.textContent = '도입부 훅이나 문단 호흡·말투 통일을 추가로 손보는 것을 권장합니다.';
+      }
+
+      const endingNotice = document.getElementById('readabilityEndingNotice');
+      if (res.hasRepeatedShortEnding) {
+        endingNotice.textContent = '안내: 짧은 문장에서 동일한 종결어미(예: ~해요/~예요)가 3회 이상 연속됩니다. 일부 문장은 "~고요", "~죠" 등으로 변주하면 더 자연스럽습니다.';
+        endingNotice.classList.remove('hidden');
+      } else {
+        endingNotice.classList.add('hidden');
+      }
+
+      const checklistEl = document.getElementById('readabilityChecklist');
+      checklistEl.innerHTML = res.checklist.map(item => `
+        <div class="rounded-lg border ${item.ok ? 'border-emerald-200 bg-emerald-50/60' : 'border-amber-200 bg-amber-50/60'} p-2.5 flex items-start gap-2">
+          <span class="shrink-0 mt-0.5 inline-flex items-center justify-center px-1.5 py-0.5 rounded text-[10px] font-bold ${item.ok ? 'bg-emerald-600 text-white' : 'bg-amber-500 text-white'}">${item.ok ? '통과' : '보완'}</span>
+          <div class="min-w-0">
+            <p class="text-[11px] font-bold text-slate-800">${escapeHtml(item.title)}</p>
+            <p class="text-[11px] text-slate-600 leading-snug mt-0.5">${escapeHtml(item.detail)}</p>
+          </div>
+        </div>
+      `).join('');
+
+      const diffEl = document.getElementById('readabilityDiffList');
+      if (res.changes.length === 0) {
+        diffEl.innerHTML = '<p class="text-xs text-slate-400 py-2">별도로 치환된 AI 표현이나 합쇼체 문장이 없습니다.</p>';
+      } else {
+        diffEl.innerHTML = res.changes.slice(0, 40).map(ch => `
+          <div class="flex flex-wrap items-center gap-1.5 text-[11px] py-1.5 px-2.5 rounded-lg bg-slate-50 border border-slate-100">
+            <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold ${ch.type === 'AI 표현' ? 'bg-rose-100 text-rose-700' : 'bg-indigo-100 text-indigo-700'}">${escapeHtml(ch.type)}</span>
+            <span class="text-slate-500 line-through">${escapeHtml(ch.from)}</span>
+            <span class="text-slate-400">→</span>
+            <span class="font-semibold text-slate-900">${escapeHtml(ch.to)}</span>
+          </div>
+        `).join('');
+      }
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+      }
+    }
+
+    function bindReadabilityEvents() {
+      document.getElementById('btnOpenReadability').addEventListener('click', () => {
+        openModal('modalReadability');
+      });
+      document.getElementById('btnReadabilitySample').addEventListener('click', () => {
+        document.getElementById('readabilityInput').value = SAMPLE_DRAFT;
+        showToast('예시 원고를 불러왔습니다.');
+      });
+      document.getElementById('btnReadabilityClear').addEventListener('click', () => {
+        document.getElementById('readabilityInput').value = '';
+        document.getElementById('readabilityOutputText').value = '';
+        document.getElementById('readabilityEmpty').classList.remove('hidden');
+        document.getElementById('readabilityResults').classList.add('hidden');
+        document.getElementById('readabilityMobilePreview').classList.add('hidden');
+      });
+      document.getElementById('btnReadabilityRun').addEventListener('click', () => {
+        const raw = document.getElementById('readabilityInput').value.trim();
+        if (!raw) {
+          showToast('먼저 원고를 입력하거나 예시 원고를 채워 주세요.');
+          return;
+        }
+        const res = runReadabilityEnhancer(raw);
+        renderReadabilityResult(res);
+        showToast(`가독성 다듬기 완료 (${res.score}점)`);
+      });
+      document.getElementById('btnCopyReadabilityOutput').addEventListener('click', () => {
+        const out = document.getElementById('readabilityOutputText').value;
+        if (!out) return showToast('복사할 수정본이 없습니다.');
+        copyText(out, '수정본 전문을 클립보드에 복사했습니다.');
+      });
+      document.getElementById('btnToggleMobilePreview').addEventListener('click', () => {
+        const preview = document.getElementById('readabilityMobilePreview');
+        preview.classList.toggle('hidden');
+      });
+    }
+
+    function formatIsoShort(isoStr) {
+      try {
+        const d = new Date(isoStr);
+        if (Number.isNaN(d.getTime())) return String(isoStr).slice(0, 16);
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        const hh = String(d.getHours()).padStart(2, '0');
+        const mm = String(d.getMinutes()).padStart(2, '0');
+        return `${y}-${m}-${day} ${hh}:${mm}`;
+      } catch (e) {
+        return String(isoStr).slice(0, 16);
+      }
+    }
+
+    async function fetchRemoteItems(silentOnFail = false) {
+      try {
+        const res = await fetch(`./data/items.json?ts=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok) return false;
+        const payload = await res.json();
+        const arr = Array.isArray(payload)
+          ? payload
+          : (Array.isArray(payload?.items) ? payload.items : null);
+        if (!arr || arr.length === 0) return false;
+
+        const savedStatusMap = safeStorageGet(STORAGE_KEY_STATUS, {});
+        state.items = arr.map((item, idx) => {
+          const normalized = normalizeItem(item, idx);
+          if (savedStatusMap && savedStatusMap[normalized.id]) {
+            normalized.publishStatus = savedStatusMap[normalized.id];
+          }
+          return normalized;
+        });
+        state.queueIds = state.queueIds.filter(id => state.items.some(it => it.id === id));
+        state.serverMode = true;
+        state.lastUpdated = payload.lastUpdated || null;
+        state.dataMode = payload.mode || 'collector';
+        persistItems();
+        persistQueue();
+        return true;
+      } catch (e) {
+        if (!silentOnFail) {
+          state.serverMode = false;
+        }
+        return false;
+      }
+    }
+
+    // 초기화 (SEED_ITEMS 즉시 렌더링 후 서버 모드면 ./data/items.json 우선 적용)
+    initData();
+    bindReadabilityEvents();
+    bindEvents();
+    renderAll();
+    fetchRemoteItems(true).then(ok => {
+      if (ok) {
+        renderAll();
+      }
+    });
+  </script>
+</body>
+</html>
